@@ -1,0 +1,10 @@
+{
+  "name": "khazzan",
+  "private": true,
+  "scripts": {
+    "db:start": "supabase start -x studio,logflare,vector,edge-runtime,imgproxy,realtime,postgres-meta,mailpit,storage-api",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset"
+  },
+  "devDependencies": { "supabase": "3.8.0" }
+}
