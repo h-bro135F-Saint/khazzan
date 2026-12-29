@@ -1,0 +1,85 @@
+import '@fontsource-variable/readex-pro'
+import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
+import { ApiError, call, type Lang, type Me, resume, signOut, whenSignedOut } from './api'
+import { LangContext, useText } from './i18n'
+import { PropertyForm, PropertyList, PropertyPage } from './Properties'
+import { SignIn, Welcome } from './SignIn'
+import './styles.css'
+import { TankForm, TankPage } from './Tanks'
+import { Loading, Page, Problem, useAction } from './ui'
+
+function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+  const { t, lang, setLang } = useText()
+  const { busy, error, run } = useAction()
+  return (
+    <Page title={t('account')} back="/">
+      <dl className="facts">
+        <div><dt>{t('your_name')}</dt><dd>{me.name}</dd></div>
+        <div><dt>{t('mobile')}</dt><dd><bdi dir="ltr">{me.phone}</bdi></dd></div>
+      </dl>
+      <button type="button" className="secondary" lang={lang === 'ar' ? 'en' : 'ar'} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>{t('other_lang')}</button>
+      <Problem error={error} />
+      <button type="button" className="text-button" disabled={busy} onClick={() => run(async () => { await signOut(); onSignOut() })}>{t('sign_out')}</button>
+    </Page>
+  )
+}
+
+function App() {
+  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('khazzan_lang') === 'en' ? 'en' : 'ar'))
+  // undefined: still finding out. null: signed out.
+  const [me, setMe] = useState<Me | null>()
+  const [error, setError] = useState<unknown>()
+
+  const showLang = useCallback((l: Lang) => { localStorage.setItem('khazzan_lang', l); setLangState(l) }, [])
+  const setLang = useCallback((l: Lang) => {
+    showLang(l)
+    if (me) call<Me>('PATCH', '/me', { language: l }).then(setMe, () => {})
+  }, [me, showLang])
+  const language = useMemo(() => ({ lang, setLang }), [lang, setLang])
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
+
+  const start = useCallback(async () => {
+    setError(undefined)
+    try { setMe((await resume()) ? await call<Me>('GET', '/me') : null) } catch (e) { setError(e) }
+  }, [])
+  useEffect(() => { whenSignedOut(() => setMe(null)); void start() }, [start])
+  const signedIn = async () => {
+    try {
+      const m = await call<Me>('GET', '/me')
+      // Someone who picked a language on the sign-in page keeps it.
+      setMe(m.language === lang ? m : await call<Me>('PATCH', '/me', { language: lang }))
+    } catch (e) { if (e instanceof ApiError) throw e; setError(e) }
+  }
+
+  return (
+    <LangContext value={language}>
+      <Banner />
+      {me === undefined ? <Loading error={error} retry={start} />
+        : me === null ? <SignIn onDone={signedIn} />
+        : !me.name || !me.consents.service ? <Welcome me={me} onDone={setMe} />
+        : <>
+          <TopBar />
+          <Routes>
+            <Route path="/" element={<PropertyList />} />
+            <Route path="/account" element={<Account me={me} onSignOut={() => setMe(null)} />} />
+            <Route path="/properties/new" element={<PropertyForm />} />
+            <Route path="/properties/:id" element={<PropertyPage />} />
+            <Route path="/properties/:id/edit" element={<PropertyForm />} />
+            <Route path="/properties/:id/tanks/new" element={<TankForm />} />
+            <Route path="/tanks/:id" element={<TankPage />} />
+            <Route path="/tanks/:tankId/edit" element={<TankForm />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </>}
+    </LangContext>
+  )
+}
+function Banner() { const { t } = useText(); return <p className="banner">{t('test_note')}</p> }
+function TopBar() {
+  const { t } = useText()
+  return <nav className="top"><Link to="/" className="brand">{t('brand')}</Link><Link to="/account">{t('account')}</Link></nav>
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)

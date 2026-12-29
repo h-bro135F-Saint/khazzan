@@ -1,3 +1,66 @@
 # Khazzan
 
-Water tank care for homes in the Eastern Province of Saudi Arabia.
+Water tank care for homes in the Eastern Province. This is the foundation: sign-in,
+properties and tanks, in Arabic and English. **Use sample data only** until hosting and
+the privacy notice are settled (see "Before real customers").
+
+| Folder | What it is |
+| --- | --- |
+| `supabase/` | Database tables, access rules and local sample data |
+| `apps/api/` | FastAPI service, every path under `/api/v1` |
+| `apps/web/` | React + TypeScript web app for customers, made for phones |
+
+## Run it on your computer
+
+You need Docker, Node.js 22 or later, and [uv](https://docs.astral.sh/uv/).
+
+```bash
+npm install && npm run db:start          # local Supabase with sample zones
+cd apps/api && cp .env.example .env      # paste the publishable key printed above
+uv sync && uv run --env-file .env uvicorn main:app --reload
+cd apps/web && npm install && npm run dev   # in a second terminal
+```
+
+Open http://127.0.0.1:5173. Sample sign-ins: `0500000001` with code `111111`, and
+`0500000002` with `222222`. No text message is sent. The API is described at
+http://127.0.0.1:8000/api/v1/docs.
+
+Tests: `uv run pytest` in `apps/api` (it **empties the local database**), and
+`npm test` in `apps/web`.
+
+## How it fits together
+
+- The apps talk only to the API. The API asks Supabase Auth to send and check codes.
+- For each request the API acts in the database *as the signed-in person*. PostgreSQL's
+  row rules decide what they can see, so a mistake in the API cannot show one customer
+  another's tanks.
+- Admin access needs the admin role **and** a second sign-in factor.
+- Removing a property or tank archives it. Changes are recorded in `audit_log`.
+- The tables use standard PostgreSQL and Supabase sign-in functions, and Supabase can be
+  self-hosted, so the system can move to a server in Saudi Arabia.
+
+## Put it online
+
+1. Create a Supabase project and run `npx supabase link`, then `npx supabase db push`.
+   Do not push `seed.sql` or the test numbers in `config.jsonc`.
+2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
+3. In Supabase Auth, turn on phone sign-in, add an SMS provider and set the code to expire
+   after 300 seconds. Turn off the Data API, which the apps do not use.
+4. Add the service zones with real boundaries. With none, no property can be added.
+5. Import the repository in Vercel and set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and
+   `DATABASE_URL` (the transaction pooler address, as `khazzan_api`).
+
+`vercel.json` uses Vercel Services, which is in beta, and has not been deployed yet.
+
+## Before real customers
+
+- Saudi hosting: neither Supabase's cloud nor this setup stores data in the Kingdom.
+- A lawyer-reviewed privacy notice. The current text is `draft-1`.
+- An SMS sender approved for Saudi numbers.
+- Supabase limits sign-ins by network address, and the API makes them all look like one.
+  Raise those limits, or forward the customer's address, before opening sign-up.
+- A map to drop a pin on. Today a customer shares their location or pastes a map link.
+
+## Not built yet
+
+Prices, bookings, payments, technician app, reports, admin dashboard, reminder messages.
