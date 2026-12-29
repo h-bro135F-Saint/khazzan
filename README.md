@@ -41,16 +41,43 @@ Tests: `uv run pytest` in `apps/api` (it **empties the local database**), and
 
 ## Put it online
 
-1. Create a Supabase project and run `npx supabase link`, then `npx supabase db push`.
-   Do not push `seed.sql` or the test numbers in `config.jsonc`.
-2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
-3. In Supabase Auth, turn on phone sign-in, add an SMS provider and set the code to expire
-   after 300 seconds. Turn off the Data API, which the apps do not use.
-4. Add the service zones with real boundaries. With none, no property can be added.
-5. Import the repository in Vercel and set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and
-   `DATABASE_URL` (the transaction pooler address, as `khazzan_api`).
+There are two ways. Both keep Khazzan in its own schemas (`khazzan` and
+`khazzan_private`) with its own database login (`khazzan_api`).
 
-`vercel.json` uses Vercel Services, which is in beta, and has not been deployed yet.
+**Test version.** Two sample numbers with published codes, no text messages, sample data
+only. Everyone who opens it shares the same two accounts. It can share a Supabase project
+with another app.
+
+1. Run `supabase/migrations/20261229150000_foundation.sql`,
+   `20261229150200_test_sign_in.sql` and `supabase/sample_zones.sql` in the project.
+   Skip `20261229150100_phone_sign_in.sql`: it links to the project's shared sign-in.
+2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
+3. Import the repository in Vercel and set `DATABASE_URL` (the transaction pooler address,
+   as `khazzan_api.<project ref>`), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+   `TEST_SIGN_IN=true` and `TEST_SIGN_IN_SECRET` (a random text of 32 characters or more).
+
+**Real sign-in.** Use a Supabase project of its own.
+
+1. Run `npx supabase link`, then `npx supabase db push`. Do not push `seed.sql` or the test
+   numbers in `config.jsonc`. Set the password as above.
+2. In Supabase Auth, turn on phone sign-in, add an SMS provider and set the code to expire
+   after 300 seconds. Turn off the Data API, which the apps do not use.
+3. Add the service zones with real boundaries. With none, no property can be added.
+4. Set the same Vercel values, but leave out both `TEST_SIGN_IN` ones.
+
+`vercel.json` uses Vercel Services, which is in beta.
+
+### Remove it from a shared database
+
+This deletes all Khazzan data and touches nothing else in the project:
+
+```sql
+drop schema khazzan, khazzan_private cascade;
+revoke authenticated from khazzan_api;
+drop role khazzan_api;
+```
+
+Then delete the Khazzan project in Vercel.
 
 ## Before real customers
 

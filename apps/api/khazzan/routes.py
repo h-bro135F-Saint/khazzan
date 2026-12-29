@@ -44,7 +44,7 @@ class Patch(Body):
 
 
 def _insert(me: Me, table: str, values: dict) -> dict:
-    q = sql.SQL("insert into public.{} ({}) values ({}) returning id").format(
+    q = sql.SQL("insert into khazzan.{} ({}) values ({}) returning id").format(
         sql.Identifier(table), sql.SQL(", ").join(map(sql.Identifier, values)),
         sql.SQL(", ").join(sql.Placeholder() * len(values)),
     )
@@ -52,7 +52,7 @@ def _insert(me: Me, table: str, values: dict) -> dict:
 
 
 def _update(me: Me, table: str, id_: UUID | str, values: dict) -> None:
-    q = sql.SQL("update public.{} set {} where id = %s").format(
+    q = sql.SQL("update khazzan.{} set {} where id = %s").format(
         sql.Identifier(table),
         sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(k)) for k in values),
     )
@@ -61,7 +61,7 @@ def _update(me: Me, table: str, id_: UUID | str, values: dict) -> None:
 
 
 def _need_consent(me: Me) -> None:
-    if not me.conn.execute("select private.has_service_consent() as ok").fetchone()["ok"]:
+    if not me.conn.execute("select khazzan_private.has_service_consent() as ok").fetchone()["ok"]:
         raise ApiError(403, "consent_required")
 
 
@@ -87,9 +87,9 @@ class DataRequestIn(Body):
 def get_me(me: Me) -> dict:
     row = me.conn.execute(
         """select u.id, u.phone, u.name, u.language, u.role,
-             coalesce((select jsonb_object_agg(purpose, version) from public.consents c
+             coalesce((select jsonb_object_agg(purpose, version) from khazzan.consents c
                        where c.user_id = u.id and withdrawn_at is null), '{}') as consents
-           from public.users u where u.id = auth.uid()"""
+           from khazzan.users u where u.id = auth.uid()"""
     ).fetchone()
     return row
 
@@ -104,12 +104,12 @@ def patch_me(body: MePatch, me: Me) -> dict:
 def set_consent(body: ConsentIn, me: Me) -> dict:
     """Gives or withdraws a consent. Older rows stay, as proof of what was agreed."""
     current = me.conn.execute(
-        "select version from public.consents where user_id = auth.uid() and purpose = %s and withdrawn_at is null",
+        "select version from khazzan.consents where user_id = auth.uid() and purpose = %s and withdrawn_at is null",
         (body.purpose,),
     ).fetchone()
     if not (body.given and current and current["version"] == body.version):
         me.conn.execute(
-            "update public.consents set withdrawn_at = now() "
+            "update khazzan.consents set withdrawn_at = now() "
             "where user_id = auth.uid() and purpose = %s and withdrawn_at is null", (body.purpose,),
         )
         if body.given:
@@ -121,7 +121,7 @@ def set_consent(body: ConsentIn, me: Me) -> dict:
 def request_data(body: DataRequestIn, me: Me) -> dict:
     row = _insert(me, "data_requests", {"user_id": me.id, "type": body.type})
     return me.conn.execute(
-        "select id, type, status, due_on from public.data_requests where id = %s", (row["id"],)
+        "select id, type, status, due_on from khazzan.data_requests where id = %s", (row["id"],)
     ).fetchone()
 
 
@@ -137,7 +137,7 @@ class WaitingIn(Body):
 def check_zone(me: Me, latitude: Annotated[float, Query(ge=-90, le=90)],
                longitude: Annotated[float, Query(ge=-180, le=180)]) -> dict:
     zone = me.conn.execute(
-        "select id, name_ar, name_en from public.service_zones where id = public.zone_at(%s, %s)",
+        "select id, name_ar, name_en from khazzan.service_zones where id = khazzan.zone_at(%s, %s)",
         (latitude, longitude),
     ).fetchone()
     return {"available": zone is not None, "zone": zone}
@@ -147,7 +147,7 @@ def check_zone(me: Me, latitude: Annotated[float, Query(ge=-90, le=90)],
 def join_waiting_list(body: WaitingIn, me: Me) -> dict:
     _need_consent(me)
     me.conn.execute(
-        """insert into public.waiting_list (user_id, latitude, longitude, city) values (auth.uid(), %s, %s, %s)
+        """insert into khazzan.waiting_list (user_id, latitude, longitude, city) values (auth.uid(), %s, %s, %s)
            on conflict (user_id) do update
            set latitude = excluded.latitude, longitude = excluded.longitude, city = excluded.city""",
         (body.latitude, body.longitude, body.city),
@@ -158,7 +158,7 @@ def join_waiting_list(body: WaitingIn, me: Me) -> dict:
 @router.get("/tank-size-bands", tags=["Coverage"])
 def size_bands(me: Me) -> dict:
     return {"items": me.conn.execute(
-        "select type, band, min_litres, max_litres from public.tank_size_bands order by type, min_litres"
+        "select type, band, min_litres, max_litres from khazzan.tank_size_bands order by type, min_litres"
     ).fetchall()}
 
 
@@ -189,8 +189,8 @@ class PropertyPatch(Patch):
 _PROPERTY = """
   select p.id, p.name, p.type, p.district, p.latitude, p.longitude, p.access_notes, p.created_at,
     jsonb_build_object('id', z.id, 'name_ar', z.name_ar, 'name_en', z.name_en) as zone,
-    (select count(*) from public.tanks t where t.property_id = p.id and t.archived_at is null) as tank_count
-  from public.properties p left join public.service_zones z on z.id = p.zone_id
+    (select count(*) from khazzan.tanks t where t.property_id = p.id and t.archived_at is null) as tank_count
+  from khazzan.properties p left join khazzan.service_zones z on z.id = p.zone_id
   where p.owner_id = auth.uid() and p.archived_at is null"""
 
 
@@ -226,7 +226,7 @@ def patch_property(id: UUID, body: PropertyPatch, me: Me) -> dict:
 def archive_property(id: UUID, me: Me) -> None:
     """Archives the property and its tanks. Nothing is erased."""
     get_property(id, me)
-    me.conn.execute("update public.properties set archived_at = now() where id = %s", (id,))
+    me.conn.execute("update khazzan.properties set archived_at = now() where id = %s", (id,))
 
 
 # ------------------------------------------------------------------ tanks
@@ -277,7 +277,7 @@ _TANK = """
   select t.id, t.tank_number, t.property_id, t.name, t.type, t.size_band, t.litres, t.material,
     t.location_note, t.installed_year, t.last_cleaned_on, t.last_cleaned_source,
     t.reminder_on, t.reminder_source, t.created_at
-  from public.tanks t join public.properties p on p.id = t.property_id
+  from khazzan.tanks t join khazzan.properties p on p.id = t.property_id
   where p.owner_id = auth.uid() and t.archived_at is null"""
 
 
@@ -324,4 +324,4 @@ def set_reminder(id: UUID, body: ReminderIn, me: Me) -> dict:
 @router.delete("/tanks/{id}", status_code=204, tags=["Tanks"])
 def archive_tank(id: UUID, me: Me) -> None:
     get_tank(id, me)
-    me.conn.execute("update public.tanks set archived_at = now() where id = %s", (id,))
+    me.conn.execute("update khazzan.tanks set archived_at = now() where id = %s", (id,))

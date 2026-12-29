@@ -75,6 +75,8 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   return read<T>(r)
 }
 
+export type TestNumber = { phone: string; code: string }
+export const testNumbers = async () => (await read<{ test_numbers: TestNumber[] }>(await send('GET', '/auth/options'))).test_numbers
 export const requestCode = async (phone: string) => read<{ phone: string }>(await send('POST', '/auth/otp/request', { phone }))
 export async function verifyCode(phone: string, code: string) {
   token = (await read<Session>(await send('POST', '/auth/otp/verify', { phone, code }))).access_token
