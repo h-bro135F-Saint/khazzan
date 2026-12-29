@@ -53,7 +53,7 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
         {samples.length > 0 && (
           <section className="notice">
             <h2>{t('test_sign_in')}</h2>
-            <ul>{samples.map((s) => <li key={s.phone}><bdi dir="ltr">{s.phone}</bdi> – {t('test_code')} <bdi dir="ltr">{s.code}</bdi></li>)}</ul>
+            <ul>{samples.map((s) => <li key={s.phone}><bdi dir="ltr">{s.phone}</bdi> {t('test_code')} <bdi dir="ltr">{s.code}</bdi></li>)}</ul>
           </section>
         )}
       </main>
