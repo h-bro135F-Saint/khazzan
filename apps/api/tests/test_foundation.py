@@ -28,8 +28,8 @@ def root():
 @pytest.fixture(autouse=True)
 def clean(root):
     root.execute(
-        "truncate public.users, public.consents, public.properties, public.tanks, public.waiting_list, "
-        "public.data_requests, public.audit_log, private.otp_attempts cascade"
+        "truncate khazzan.users, khazzan.consents, khazzan.properties, khazzan.tanks, khazzan.waiting_list, "
+        "khazzan.data_requests, khazzan.audit_log, khazzan_private.otp_attempts cascade"
     )
     root.execute("delete from auth.users")
 
@@ -100,7 +100,7 @@ def test_wrong_code_then_lockout(api):
 
 def test_code_requests_are_limited(api, root):
     # Counted directly: the sign-in service also spaces requests by a few seconds.
-    allowed = [root.execute("select private.otp_allow('+966500000001','request')").fetchone()[0] for _ in range(6)]
+    allowed = [root.execute("select khazzan_private.otp_allow('+966500000001','request')").fetchone()[0] for _ in range(6)]
     assert allowed == [True] * 5 + [False]
     assert code(api.post("/api/v1/auth/otp/request", json={"phone": A[0]})) == "too_many_attempts"
 
@@ -127,7 +127,7 @@ def test_no_access_without_a_valid_session(api, h):
 
 def test_suspended_account_is_blocked(api, root):
     h = sign_in(api, A)
-    root.execute("update public.users set status = 'suspended'")
+    root.execute("update khazzan.users set status = 'suspended'")
     assert code(api.get("/api/v1/properties", headers=h)) == "account_inactive"
 
 
@@ -139,7 +139,7 @@ def test_consent_is_needed_and_kept_as_history(api, root):
     for v in ("v1", "v1", "v2"):
         api.post("/api/v1/me/consents", json={"purpose": "service", "version": v, "given": True}, headers=h)
     assert api.get("/api/v1/me", headers=h).json()["consents"] == {"service": "v2"}
-    assert root.execute("select count(*) from public.consents").fetchone()[0] == 2
+    assert root.execute("select count(*) from khazzan.consents").fetchone()[0] == 2
     assert add_property(api, h).status_code == 201
     api.post("/api/v1/me/consents", json={"purpose": "service", "version": "v2", "given": False}, headers=h)
     assert code(add_property(api, h)) == "consent_required"
@@ -165,7 +165,7 @@ def test_archiving_erases_nothing(api, root):
     p = add_property(api, h).json()
     add_tank(api, h, p["id"])
     api.delete(f"/api/v1/properties/{p['id']}", headers=h)
-    assert root.execute("select count(*) from public.tanks where archived_at is not null").fetchone()[0] == 1
+    assert root.execute("select count(*) from khazzan.tanks where archived_at is not null").fetchone()[0] == 1
 
 
 def test_outside_area_and_waiting_list(api):
@@ -235,7 +235,7 @@ def test_future_cleaning_refused(api):
 def test_customer_cannot_rewrite_a_verified_cleaning(api, root):
     h = sign_in(api, A)
     t = add_tank(api, h, add_property(api, h).json()["id"]).json()
-    root.execute("update public.tanks set last_cleaned_on = '2026-12-01', last_cleaned_source = 'verified_job'")
+    root.execute("update khazzan.tanks set last_cleaned_on = '2026-12-01', last_cleaned_source = 'verified_job'")
     url = f"/api/v1/tanks/{t['id']}"
     assert code(api.patch(url, json={"last_cleaned_on": "2026-12-20"}, headers=h)) == "last_cleaned_verified"
     assert api.patch(url, json={"name": "New name"}, headers=h).json()["last_cleaned_source"] == "verified_job"
@@ -286,37 +286,37 @@ def test_database_rules_hold_without_the_api(api, root):
     add_tank(api, a, p)
     ua, ub = (api.get("/api/v1/me", headers=h).json()["id"] for h in (a, b))
     for table in ("properties", "tanks"):
-        assert as_customer(ub, f"select id from public.{table}") == []
-        assert as_customer(ub, f"update public.{table} set name = 'x'") == 0
-        assert len(as_customer(ua, f"select id from public.{table}")) == 1
-    assert len(as_customer(ub, "select id from public.users")) == 1
-    assert as_customer(ua, "select id from public.audit_log") == []
+        assert as_customer(ub, f"select id from khazzan.{table}") == []
+        assert as_customer(ub, f"update khazzan.{table} set name = 'x'") == 0
+        assert len(as_customer(ua, f"select id from khazzan.{table}")) == 1
+    assert len(as_customer(ub, "select id from khazzan.users")) == 1
+    assert as_customer(ua, "select id from khazzan.audit_log") == []
     denied = [
-        "update public.users set role = 'admin'",
-        "update public.users set phone = '+966500000003'",
-        f"update public.properties set owner_id = '{ub}'",
-        "update public.tanks set last_cleaned_source = 'verified_job'",
-        "delete from public.tanks",
-        "delete from public.audit_log",
-        "insert into public.audit_log (action, table_name, record_id) values ('x','x','x')",
-        "select * from private.otp_attempts",
-        "select private.otp_allow('+966500000001', 'verify')",
-        "insert into public.service_zones values (9, 1, 'x', 'x', '((0,0),(1,1),(2,2))', true)",
+        "update khazzan.users set role = 'admin'",
+        "update khazzan.users set phone = '+966500000003'",
+        f"update khazzan.properties set owner_id = '{ub}'",
+        "update khazzan.tanks set last_cleaned_source = 'verified_job'",
+        "delete from khazzan.tanks",
+        "delete from khazzan.audit_log",
+        "insert into khazzan.audit_log (action, table_name, record_id) values ('x','x','x')",
+        "select * from khazzan_private.otp_attempts",
+        "select khazzan_private.otp_allow('+966500000001', 'verify')",
+        "insert into khazzan.service_zones values (9, 1, 'x', 'x', '((0,0),(1,1),(2,2))', true)",
     ]
     for s in denied:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             as_customer(ua, s)
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        as_customer(ub, f"insert into public.tanks (property_id, name, type, size_band) values ('{p}','x','ground','small')")
+        as_customer(ub, f"insert into khazzan.tanks (property_id, name, type, size_band) values ('{p}','x','ground','small')")
 
 
 def test_admin_needs_a_second_factor(api, root):
     add_property(api, sign_in(api, A))
     staff = api.get("/api/v1/me", headers=sign_in(api, STAFF)).json()["id"]
-    root.execute("update public.users set role = 'admin' where id = %s", (staff,))
-    assert as_customer(staff, "select id from public.properties") == []
-    assert len(as_customer(staff, "select id from public.properties", aal="aal2")) == 1
-    assert as_customer(staff, "select id from public.audit_log", aal="aal2")
+    root.execute("update khazzan.users set role = 'admin' where id = %s", (staff,))
+    assert as_customer(staff, "select id from khazzan.properties") == []
+    assert len(as_customer(staff, "select id from khazzan.properties", aal="aal2")) == 1
+    assert as_customer(staff, "select id from khazzan.audit_log", aal="aal2")
 
 
 def test_changes_are_logged_with_the_person(api, root):
@@ -324,7 +324,7 @@ def test_changes_are_logged_with_the_person(api, root):
     p = add_property(api, h).json()["id"]
     api.patch(f"/api/v1/properties/{p}", json={"name": "Second"}, headers=h)
     uid = api.get("/api/v1/me", headers=h).json()["id"]
-    rows = root.execute("select action, actor_id::text, before->>'name', after->>'name' from public.audit_log "
+    rows = root.execute("select action, actor_id::text, before->>'name', after->>'name' from khazzan.audit_log "
                         "where table_name = 'properties' order by id").fetchall()
     assert rows == [("insert", uid, None, "Home"), ("update", uid, "Home", "Second")]
 

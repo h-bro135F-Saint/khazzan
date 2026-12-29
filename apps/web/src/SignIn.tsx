@@ -1,5 +1,5 @@
-import { type FormEvent, useState } from 'react'
-import { call, type Me, requestCode, verifyCode } from './api'
+import { type FormEvent, useEffect, useState } from 'react'
+import { call, type Me, requestCode, type TestNumber, testNumbers, verifyCode } from './api'
 import { useText } from './i18n'
 import { Field, Problem, TankPicture, useAction } from './ui'
 
@@ -10,7 +10,9 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   const [phone, setPhone] = useState('')
   const [sentTo, setSentTo] = useState<string>()
   const [code, setCode] = useState('')
+  const [samples, setSamples] = useState<TestNumber[]>([])
   const { busy, error, setError, run } = useAction()
+  useEffect(() => { testNumbers().then(setSamples, () => {}) }, [])
   const send = (e: FormEvent) => {
     e.preventDefault()
     void run(async () => { setSentTo((await requestCode(phone)).phone); setCode('') })
@@ -30,7 +32,7 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
         {!sentTo ? (
           <form onSubmit={send}>
             <h1 className="sr-only">{t('check_code')}</h1>
-            <Field label={t('mobile')} hint={t('mobile_hint')}>
+            <Field label={t('mobile')} hint={samples.length ? undefined : t('mobile_hint')}>
               {(p) => <input {...p} dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder="05x xxx xxxx" required value={phone} onChange={(e) => setPhone(e.target.value)} />}
             </Field>
             <Problem error={error} />
@@ -39,7 +41,7 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
         ) : (
           <form onSubmit={check}>
             <h1>{t('code_title')}</h1>
-            <p>{t('code_sent')} <bdi dir="ltr">{sentTo}</bdi></p>
+            <p>{t(samples.length ? 'code_for' : 'code_sent')} <bdi dir="ltr">{sentTo}</bdi></p>
             <Field label={t('code')}>
               {(p) => <input {...p} dir="ltr" className="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus required value={code} onChange={(e) => setCode(e.target.value)} />}
             </Field>
@@ -47,6 +49,12 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
             <button className="primary" disabled={busy}>{t('check_code')}</button>
             <button type="button" className="text-button" onClick={() => { setSentTo(undefined); setError(undefined) }}>{t('change_number')}</button>
           </form>
+        )}
+        {samples.length > 0 && (
+          <section className="notice">
+            <h2>{t('test_sign_in')}</h2>
+            <ul>{samples.map((s) => <li key={s.phone}><bdi dir="ltr">{s.phone}</bdi> – {t('test_code')} <bdi dir="ltr">{s.code}</bdi></li>)}</ul>
+          </section>
         )}
       </main>
     </div>

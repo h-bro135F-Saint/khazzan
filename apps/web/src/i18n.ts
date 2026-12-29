@@ -4,6 +4,8 @@ import type { Lang } from './api'
 const en = {
   brand: 'Khazzan', tagline: 'Every tank’s cleaning, on record',
   test_note: 'Test version. Use sample data only.',
+  test_sign_in: 'Sign in with a sample number', test_code: 'code', code_for: 'For',
+  e_test_number_only: 'This test version only accepts the sample numbers below.',
   other_lang: 'العربية',
   back: 'Back', save: 'Save', cancel: 'Cancel', loading: 'Loading…', retry: 'Try again', optional: 'optional',
   mobile: 'Mobile number', mobile_hint: 'We’ll text you a 6-digit code.', send_code: 'Send code',
@@ -50,6 +52,8 @@ export type Key = keyof typeof en
 const ar: Record<Key, string> = {
   brand: 'خزّان', tagline: 'سجلّ تنظيف لكل خزان',
   test_note: 'نسخة تجريبية. استخدم بيانات وهمية فقط.',
+  test_sign_in: 'سجّل الدخول برقم تجريبي', test_code: 'الرمز', code_for: 'للرقم',
+  e_test_number_only: 'هذه النسخة التجريبية تقبل الأرقام التجريبية أدناه فقط.',
   other_lang: 'English',
   back: 'رجوع', save: 'حفظ', cancel: 'إلغاء', loading: 'جارٍ التحميل…', retry: 'حاول مرة أخرى', optional: 'اختياري',
   mobile: 'رقم الجوال', mobile_hint: 'سنرسل لك رمزًا من 6 أرقام.', send_code: 'أرسل الرمز',

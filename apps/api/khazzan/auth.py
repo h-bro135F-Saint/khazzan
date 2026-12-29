@@ -16,7 +16,7 @@ import psycopg
 from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
 from pydantic import BaseModel, Field
 
-from . import db
+from . import db, test_sign_in
 from .config import settings
 from .errors import ApiError
 
@@ -76,7 +76,7 @@ def _auth_call(path: str, body: dict | None = None, headers: dict | None = None)
 
 def _limit(phone: str, kind: str) -> None:
     with db.as_api() as conn:
-        ok = conn.execute("select private.otp_allow(%s, %s) as ok", (phone, kind)).fetchone()["ok"]
+        ok = conn.execute("select khazzan_private.otp_allow(%s, %s) as ok", (phone, kind)).fetchone()["ok"]
     if not ok:
         raise ApiError(429, "too_many_attempts")
 
@@ -97,9 +97,18 @@ def _session(data: dict, response: Response, mobile: bool) -> Session:
 Client = Annotated[str | None, Header(alias="X-Khazzan-Client")]
 
 
+@router.get("/options")
+def options() -> dict:
+    """The sample numbers people can sign in with. Empty outside the test version."""
+    return {"test_numbers": test_sign_in.numbers()}
+
+
 @router.post("/otp/request", status_code=202)
 def request_otp(body: OtpRequest) -> dict:
     phone = saudi_mobile(body.phone)
+    if settings().test_secret:
+        test_sign_in.check_number(phone)
+        return {"phone": phone}
     _limit(phone, "request")
     if _auth_call("/otp", {"phone": phone, "create_user": True}).status_code >= 400:
         raise ApiError(502, "code_not_sent")
@@ -112,6 +121,8 @@ def verify_otp(body: OtpVerify, response: Response, client: Client = None) -> Se
     code = body.code.translate(_DIGITS).strip()
     if not re.fullmatch(r"[0-9]{6}", code):
         raise ApiError(422, "wrong_code")
+    if settings().test_secret:
+        return _session(test_sign_in.verify(phone, code), response, client == "mobile")
     _limit(phone, "verify")
     r = _auth_call("/verify", {"type": "sms", "phone": phone, "token": code})
     if r.status_code >= 400:
@@ -128,6 +139,8 @@ def refresh(
     token = (body.refresh_token if body else None) if mobile else cookie
     if not token:
         raise ApiError(401, "signed_out")
+    if settings().test_secret:
+        return _session(test_sign_in.refresh(token), response, mobile)
     r = _auth_call("/token?grant_type=refresh_token", {"refresh_token": token})
     if r.status_code >= 400:
         raise ApiError(401, "signed_out")
@@ -136,7 +149,7 @@ def refresh(
 
 @router.post("/logout", status_code=204)
 def logout(response: Response, authorization: Annotated[str | None, Header()] = None) -> None:
-    if authorization:
+    if authorization and not settings().test_secret:
         _auth_call("/logout?scope=local", headers={"Authorization": authorization})
     response.delete_cookie(COOKIE, path=COOKIE_PATH)
 
@@ -156,6 +169,8 @@ def _claims(authorization: str | None) -> dict:
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise ApiError(401, "signed_out")
+    if settings().test_secret:
+        return test_sign_in.claims(token, "access")
     try:
         key = _keys().get_signing_key_from_jwt(token)
         return jwt.decode(
@@ -182,7 +197,7 @@ def _ip(request: Request) -> str | None:
 def caller(request: Request, authorization: Annotated[str | None, Header()] = None) -> Iterator[Caller]:
     claims = _claims(authorization)
     with db.as_user(claims, _ip(request)) as conn:
-        me = conn.execute("select status from public.users where id = auth.uid()").fetchone()
+        me = conn.execute("select status from khazzan.users where id = auth.uid()").fetchone()
         if not me:
             raise ApiError(401, "signed_out")
         if me["status"] != "active":
