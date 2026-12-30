@@ -1,35 +1,68 @@
-import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
-import { call, loadPhoto, type Me, type Property, type Request, type Tank, type TankProblem } from './api'
-import { type Key, useText } from './i18n'
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { type Band, call, type City, loadPhoto, type Material, type Me, type Property, type Request, type Requester, type Tank, type TankProblem, type TankType } from './api'
+import { formatNumber, type Key, useText } from './i18n'
 import { saudiMobile } from './phone'
 import { MAX_PHOTOS, shrink, toBase64 } from './photos'
-import { zoneName } from './Properties'
-import { Choices, Field, Page, Problem, useAction } from './ui'
+import { NOTICE_VERSION } from './SignIn'
+import { Field, Loading, Page, Problem, useAction } from './ui'
 
 const PROBLEMS: TankProblem[] = ['leak', 'dirty', 'smell', 'cover', 'other']
-const STEPS: Key[] = ['step_tank', 'step_you', 'step_problem', 'step_photos']
+const CITIES: City[] = ['dammam', 'khobar', 'dhahran', 'other']
+const MATERIALS: Material[] = ['plastic', 'fiberglass', 'concrete', 'steel', 'other', 'unknown']
+const REQUESTERS: Requester[] = ['owner', 'tenant', 'manager']
+// The same limits as khazzan.tank_size_bands, which only signed-in customers can read.
+const LIMITS: Record<TankType, [number, number]> = { rooftop: [2500, 5000], ground: [5000, 15000] }
+const STEPS: Key[] = ['step_basic', 'step_personal', 'step_problem', 'step_photos']
 type Photo = { url: string; blob: Blob }
+type Saved = { tank: Tank; property: Property }
 
-/** Reporting a problem, one short step at a time. The step is in the address, so the phone's back button works. */
-export function ReportSteps({ me, places, tanks, first }: { me: Me; places: Property[]; tanks: Tank[]; first: string | null }) {
-  const { t, lang } = useText()
+/** Reporting a problem. Open to everyone: no sign-in, saved property or tank is needed. */
+export function ReportPage({ me }: { me: Me | null }) {
+  const [query] = useSearchParams()
+  const tankId = query.get('tank')
+  // undefined: still loading. Someone who starts from a saved tank doesn't describe it again.
+  const [saved, setSaved] = useState<Saved | null | undefined>(me && tankId ? undefined : null)
+  useEffect(() => {
+    if (saved !== undefined) return
+    void (async () => {
+      try {
+        const tank = await call<Tank>('GET', `/tanks/${tankId}`)
+        setSaved({ tank, property: await call<Property>('GET', `/properties/${tank.property_id}`) })
+      } catch { setSaved(null) }
+    })()
+  }, [saved, tankId])
+  return <><ReportBar me={me} />{saved === undefined ? <Loading /> : <ReportForm me={me} saved={saved} />}</>
+}
+
+function ReportBar({ me }: { me: Me | null }) {
+  const { t, lang, setLang } = useText()
+  const other = lang === 'ar' ? 'en' : 'ar'
+  return (
+    <nav className="top wide"><Link to="/" className="brand">{t('brand')}</Link>
+      {me ? <Link to="/account">{t('account')}</Link>
+        : <button type="button" className="text-button" lang={other} onClick={() => setLang(other)}>{t('other_lang')}</button>}</nav>
+  )
+}
+
+/** One step at a time. The step is in the address, so the phone's back button works. */
+function ReportForm({ me, saved }: { me: Me | null; saved: Saved | null }) {
+  const { t } = useText()
   const go = useNavigate()
   const [query] = useSearchParams()
-  const start = tanks.find((k) => k.id === first)
-  const tanksAt = (p: string | null) => tanks.filter((k) => k.property_id === p)
-  const onlyTank = (p: string | null) => { const here = tanksAt(p); return here.length === 1 ? here[0]!.id : null }
-
-  const [place, setPlace] = useState<string | null>(start?.property_id ?? (places.length === 1 ? places[0]!.id : null))
-  const [tank, setTank] = useState<string | null>(start?.id ?? onlyTank(place))
-  const [name, setName] = useState(me.name ?? '')
-  const [phone, setPhone] = useState(saudiMobile(me.phone) ?? me.phone)
+  const names = (me?.name ?? '').trim().split(/\s+/)
+  const [a, setAnswers] = useState({
+    tank_type: saved?.tank.type ?? '' as TankType | '', size_band: saved?.tank.size_band ?? '' as Band | '',
+    contact_phone: me ? saudiMobile(me.phone) ?? '' : '',
+    first_name: names[0]!.slice(0, 49), last_name: names.slice(1).join(' ').slice(0, 50), contact_email: '', city: '' as City | '',
+    district: saved?.property.district ?? '', address: '',
+    material: saved?.tank.material ?? '' as Material | '', requester: '' as Requester | '', problem: '' as TankProblem | '', note: '',
+  })
+  const set = <K extends keyof typeof a>(k: K, v: (typeof a)[K]) => setAnswers((now) => ({ ...now, [k]: v }))
   const [badPhone, setBadPhone] = useState(false)
-  const [address, setAddress] = useState('')
-  const [problem, setProblem] = useState<TankProblem | null>(null)
-  const [note, setNote] = useState('')
   const [photos, setPhotos] = useState<Photo[]>([])
   const [reached, setReached] = useState(1)
+  const [sent, setSent] = useState<{ request_number: string; id: string | null }>()
   const { busy, error, setError, run } = useAction()
 
   // After a reload the answers are gone, so an address with a later step opens the first one.
@@ -38,100 +71,123 @@ export function ReportSteps({ me, places, tanks, first }: { me: Me; places: Prop
   const title = useRef<HTMLHeadingElement>(null)
   const shown = useRef(step)
   useEffect(() => {
-    if (shown.current === step) return
+    if (shown.current === step && !sent) return
     shown.current = step
     window.scrollTo(0, 0)
     title.current?.focus({ preventScroll: true })
-  }, [step])
+  }, [step, sent])
   const open = useRef<Photo[]>([])
   open.current = photos
   useEffect(() => () => open.current.forEach((p) => URL.revokeObjectURL(p.url)), [])
 
-  const property = places.find((p) => p.id === place)
+  const filled = (...keys: (keyof typeof a)[]) => keys.every((k) => a[k].trim())
+  const ready = [filled('tank_type', 'size_band', 'contact_phone'), filled('first_name', 'last_name', 'city', 'district', 'address'),
+    filled('problem', 'note'), true][step - 1]
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (step === 2 && !saudiMobile(phone)) return setBadPhone(true)
+    if (step === 1 && !saudiMobile(a.contact_phone)) return setBadPhone(true)
     if (step < STEPS.length) {
       setError(undefined)
       setReached(Math.max(reached, step + 1))
       return void go(stepLink(step + 1))
     }
     void run(async () => {
-      const r = await call<Request>('POST', '/requests', {
-        kind: 'problem', property_id: place, tank_ids: [tank], problem, note: note.trim() || null,
-        contact_name: name.trim(), contact_phone: phone, address: address.trim() || null,
-        photos: await Promise.all(photos.map((p) => toBase64(p.blob))),
-      })
-      void go(`/requests/${r.id}`, { replace: true })
+      setSent(await call('POST', '/reports', {
+        ...a, contact_email: a.contact_email.trim() || null, material: a.material || 'unknown', requester: a.requester || null,
+        photos: await Promise.all(photos.map((p) => toBase64(p.blob))), privacy_version: NOTICE_VERSION, tank_id: saved?.tank.id ?? null,
+      }))
+      // Going back must not show the form again as if nothing was sent.
+      void go('/report', { replace: true })
     })
   }
-  return (
-    <Page title={t('report_problem')} back={start ? `/tanks/${start.id}` : '/'}>
-      <nav aria-label={t('steps')}>
-        <ol className="steps">
-          {STEPS.map((s, i) => {
-            const n = i + 1
-            return (
-              <li key={s} className={n < step ? 'done' : undefined}>
-                <button type="button" disabled={n > reached || n === step} aria-current={n === step ? 'step' : undefined} onClick={() => go(stepLink(n))}>
-                  <span className="step-number">{n < step ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11" /></svg> : n}</span>
-                  <span>{t(s)}</span>{n < step && <span className="sr-only"> ({t('step_done')})</span>}
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </nav>
-      <form key={step} onSubmit={submit}>
-        <h2 ref={title} tabIndex={-1}><span className="sr-only">{t('step_of')} {step}: </span>{t(step === 4 ? 'photos_ask' : STEPS[step - 1]!)}</h2>
-        {step === 1 && <>
-          {places.length > 1 && <Choices legend={t('which_property')} name="property" value={place}
-            options={places.map((p) => ({ value: p.id, label: p.name, note: p.district }))} onChange={(p) => { setPlace(p); setTank(onlyTank(p)) }} />}
-          {place && <Choices legend={t('which_tank')} name="tank" value={tank} onChange={setTank}
-            options={tanksAt(place).map((k) => ({ value: k.id, label: k.name, note: t(k.type) }))} />}
-        </>}
-        {step === 2 && <>
-          <Field label={t('contact_name')} hint={t('contact_hint')}>{(p) => <input {...p} required maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-          <Field label={t('contact_phone')}>{(p) => <input {...p} required dir="ltr" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} aria-invalid={badPhone || undefined}
-            value={phone} onChange={(e) => { setPhone(e.target.value); setBadPhone(false) }} />}</Field>
-          {badPhone && <div className="problem" role="alert"><p>{t('e_invalid_phone')}</p></div>}
-          <dl><div><dt>{t('on_map')}</dt><dd>{[property?.name, property?.district, property?.zone && zoneName(property.zone, lang)].filter(Boolean).join(lang === 'ar' ? '، ' : ', ')}</dd></div></dl>
-          <Field label={t('address')} hint={t('address_hint')} optional>{(p) => <input {...p} maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} />}</Field>
-          <p className="hint">{t('details_use')}</p>
-        </>}
-        {step === 3 && <>
-          <Choices legend={t('what_problem')} name="problem" value={problem} onChange={setProblem} options={PROBLEMS.map((v) => ({ value: v, label: t(`problem_${v}`) }))} />
-          <p className="notice">{t('stay_out')}</p>
-          <Field label={t('describe')} hint={t('describe_hint')} optional={problem !== 'other'}>
-            {(p) => <textarea {...p} rows={4} maxLength={500} required={problem === 'other'} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
-        </>}
-        {step === 4 && <>
-          <PhotoPicker photos={photos} onChange={setPhotos} />
-          <section className="notice">
-            <h2>{t('check_report')}</h2>
-            <dl className="check-list">
-              <Check step={1} label={t('which_tank')} go={(n) => go(stepLink(n))}>{tanks.find((k) => k.id === tank)?.name}</Check>
-              <Check step={2} label={t('contact')} go={(n) => go(stepLink(n))}><bdi>{name}</bdi><br /><bdi dir="ltr">{phone}</bdi>{address.trim() && <><br /><bdi>{address}</bdi></>}</Check>
-              <Check step={3} label={t('what_problem')} go={(n) => go(stepLink(n))}>{problem && t(`problem_${problem}`)}{note.trim() && <><br /><span className="written plain">{note}</span></>}</Check>
-            </dl>
-          </section>
-          <Problem error={error} />
-        </>}
-        <button className="primary" disabled={busy}>{t(step === STEPS.length ? 'send_report' : 'continue')}</button>
-        {step > 1 && <button type="button" className="secondary" disabled={busy} onClick={() => go(stepLink(step - 1))}>{t('back')}</button>}
-        {step === STEPS.length && <p className="hint">{t('report_next')}</p>}
-      </form>
-    </Page>
-  )
-}
 
-function Check({ step, label, go, children }: { step: number; label: string; go: (step: number) => void; children: ReactNode }) {
-  const { t } = useText()
+  const size = (b: Band) => {
+    if (!a.tank_type) return t(b)
+    const [small, medium] = LIMITS[a.tank_type]
+    return `${t(b)} (${b === 'large' ? `${t('over')} ${formatNumber(medium)}` : `${t('up_to')} ${formatNumber(b === 'small' ? small : medium)}`} ${t('litres')})`
+  }
+  const input = (k: 'first_name' | 'last_name' | 'district' | 'address', max: number, autoComplete: string, hint?: Key) => (
+    <Field label={t(k)} required hint={hint && t(hint)}>{(p) => <input {...p} required maxLength={max} autoComplete={autoComplete} value={a[k]} onChange={(e) => set(k, e.target.value)} />}</Field>
+  )
+  const pick = <K extends 'tank_type' | 'size_band' | 'city' | 'material' | 'requester' | 'problem'>(k: K, label: Key, options: Exclude<(typeof a)[K], ''>[], name: (v: Exclude<(typeof a)[K], ''>) => string, optional = false) => (
+    <Field label={t(label)} required={!optional} optional={optional}>{(p) => (
+      <select {...p} required={!optional} value={a[k]} onChange={(e) => set(k, e.target.value as (typeof a)[K])}>
+        <option value="" disabled={!optional}>{t('choose')}</option>
+        {options.map((v) => <option key={v} value={v}>{name(v)}</option>)}
+      </select>
+    )}</Field>
+  )
+
+  if (sent) {
+    return (
+      <Page title={t('report_title')}>
+        <section className="notice">
+          <h2 ref={title} tabIndex={-1}>{t('report_sent')}</h2>
+          <p>{t('report_sent_hint')}</p>
+          <dl className="facts">
+            <div><dt>{t('request_number')}</dt><dd><bdi dir="ltr">{sent.request_number}</bdi></dd></div>
+            <div><dt>{t('mobile')}</dt><dd><bdi dir="ltr">{saudiMobile(a.contact_phone)}</bdi></dd></div>
+          </dl>
+        </section>
+        <Link className="primary" to={sent.id ? `/requests/${sent.id}` : '/'}>{t(sent.id ? 'see_report' : 'back_home')}</Link>
+      </Page>
+    )
+  }
   return (
-    <div>
-      <dt>{label}</dt><dd>{children}</dd>
-      <dd><button type="button" className="text-button" onClick={() => go(step)}>{t('edit')}<span className="sr-only">: {label}</span></button></dd>
-    </div>
+    <Page title={t('report_title')} back={saved ? `/tanks/${saved.tank.id}` : '/'} wide>
+      <div className="report">
+        <nav className="card" aria-labelledby="steps-title">
+          <h2 id="steps-title">{t('finish_steps')}</h2>
+          <ol className="steps">
+            {STEPS.map((s, i) => {
+              const n = i + 1
+              return (
+                <li key={s} className={n < step ? 'done' : undefined}>
+                  <button type="button" disabled={n > reached || n === step} aria-current={n === step ? 'step' : undefined} onClick={() => go(stepLink(n))}>
+                    <span className="step-number">{n < step ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11" /></svg> : n}</span>
+                    <span>{t(s)}</span>{n < step && <span className="sr-only"> ({t('step_done')})</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+        <form key={step} className="card" onSubmit={submit}>
+          <h2 ref={title} tabIndex={-1} className="step-title"><span className="step-number" aria-hidden="true">{step}</span><span><span className="sr-only">{t('step_of')} {step}: </span>{t(STEPS[step - 1]!)}</span></h2>
+          {step === 1 && <div className="fields">
+            {pick('tank_type', 'tank_type_pick', ['rooftop', 'ground'], (v) => t(v === 'rooftop' ? 'tank_rooftop' : 'tank_ground'))}
+            {pick('size_band', 'tank_size_pick', ['small', 'medium', 'large'], size)}
+            <Field label={t('mobile')} required>{(p) => <input {...p} required dir="ltr" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="05x xxx xxxx" aria-invalid={badPhone || undefined}
+              value={a.contact_phone} onChange={(e) => { set('contact_phone', e.target.value); setBadPhone(false) }} />}</Field>
+          </div>}
+          {badPhone && <div className="problem" role="alert"><p>{t('e_invalid_phone')}</p></div>}
+          {step === 2 && <div className="fields">
+            {input('first_name', 49, 'given-name')}
+            {input('last_name', 50, 'family-name')}
+            <Field label={t('email')} optional>{(p) => <input {...p} dir="ltr" type="email" autoComplete="email" maxLength={254} pattern="[^@\s]+@[^@\s]+\.[^@\s]+" value={a.contact_email} onChange={(e) => set('contact_email', e.target.value)} />}</Field>
+            {pick('city', 'city', CITIES, (v) => t(v === 'other' ? 'city_other' : v))}
+            {input('district', 120, 'address-level3')}
+            {input('address', 200, 'street-address', 'address_hint')}
+          </div>}
+          {step === 3 && <>
+            <div className="fields">
+              {pick('material', 'tank_material', MATERIALS, (v) => t(v), true)}
+              {pick('requester', 'requester', REQUESTERS, (v) => t(`requester_${v}`), true)}
+              {pick('problem', 'what_problem', PROBLEMS, (v) => t(`problem_${v}`))}
+            </div>
+            <Field label={t('describe')} required hint={t('describe_hint')}>
+              {(p) => <textarea {...p} rows={4} maxLength={500} required value={a.note} onChange={(e) => set('note', e.target.value)} />}</Field>
+            <p className="notice">{t('stay_out')}</p>
+          </>}
+          {step === 4 && <>
+            <PhotoPicker photos={photos} onChange={setPhotos} />
+            <p className="hint">{t('details_use')}</p>
+            <Problem error={error} />
+          </>}
+          <button className="primary" disabled={busy || !ready}>{t(step === STEPS.length ? 'send_report' : 'confirm')}</button>
+        </form>
+      </div>
+    </Page>
   )
 }
 
@@ -193,7 +249,7 @@ export function SentPhotos({ request }: { request: Request }) {
   if (!ids) return null
   return (
     <section className="group">
-      <h2>{t('step_photos')}</h2>
+      <h2>{t('photos')}</h2>
       <Problem error={error} retry={() => setTurn(turn + 1)} />
       <ul className="photos">{urls.map((u, i) => <li key={u}><img src={u} alt={`${t('photo')} ${i + 1}`} /></li>)}</ul>
     </section>

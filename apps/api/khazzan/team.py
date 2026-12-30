@@ -126,11 +126,12 @@ Status = Literal["new", "confirmed", "done", "cancelled"]
 
 _LIST = """
   select r.id, r.request_number, r.kind, r.status, r.problem, r.preferred_on, r.time_of_day, r.created_at,
-    u.name as customer_name, p.district,
-    (select count(*) from khazzan.service_request_tanks k where k.request_id = r.id) as tank_count
+    coalesce(r.contact_name, u.name) as customer_name, coalesce(p.district, r.district) as district,
+    -- An open report is about one tank that isn't saved.
+    greatest(1, (select count(*) from khazzan.service_request_tanks k where k.request_id = r.id)) as tank_count
   from khazzan.service_requests r
-  join khazzan.users u on u.id = r.user_id
-  join khazzan.properties p on p.id = r.property_id"""
+  left join khazzan.users u on u.id = r.user_id
+  left join khazzan.properties p on p.id = r.property_id"""
 # Waiting longest first, then the nearest visit, then the latest closed.
 _VIEWS = {
     "new": " where r.status = 'new' order by r.created_at, r.id",
@@ -155,19 +156,20 @@ def list_requests(me: Member, view: Literal["new", "confirmed", "closed"] = "new
 def get_request(id: UUID, me: Member) -> dict:
     row = me.conn.execute(
         """select r.id, r.request_number, r.kind, r.status, r.problem, r.preferred_on, r.time_of_day,
-             r.disinfection, r.note, r.contact_name, r.contact_phone, r.address, r.created_at, r.updated_at,
+             r.disinfection, r.note, r.contact_name, r.contact_phone, r.contact_email, r.city, r.district, r.address,
+             r.requester, r.tank_type, r.size_band, r.material, r.created_at, r.updated_at,
              array(select f.id from khazzan.request_photos f where f.request_id = r.id order by f.position) as photos,
-             jsonb_build_object('name', u.name, 'phone', u.phone, 'language', u.language) as customer,
-             jsonb_build_object('name', p.name, 'type', p.type, 'district', p.district, 'latitude', p.latitude,
-               'longitude', p.longitude, 'access_notes', p.access_notes) as property,
-             (select jsonb_agg(jsonb_build_object('id', t.id, 'tank_number', t.tank_number, 'name', t.name,
+             case when u.id is not null then jsonb_build_object('name', u.name, 'phone', u.phone, 'language', u.language) end as customer,
+             case when p.id is not null then jsonb_build_object('name', p.name, 'type', p.type, 'district', p.district, 'latitude', p.latitude,
+               'longitude', p.longitude, 'access_notes', p.access_notes) end as property,
+             coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'tank_number', t.tank_number, 'name', t.name,
                 'type', t.type, 'size_band', t.size_band, 'litres', t.litres, 'material', t.material,
                 'location_note', t.location_note, 'last_cleaned_on', t.last_cleaned_on) order by t.created_at, t.id)
               from khazzan.service_request_tanks k join khazzan.tanks t on t.id = k.tank_id
-              where k.request_id = r.id) as tanks
+              where k.request_id = r.id), '[]') as tanks
            from khazzan.service_requests r
-           join khazzan.users u on u.id = r.user_id
-           join khazzan.properties p on p.id = r.property_id
+           left join khazzan.users u on u.id = r.user_id
+           left join khazzan.properties p on p.id = r.property_id
            where r.id = %s""", (id,)).fetchone()
     if not row:
         raise ApiError(404, "not_found")

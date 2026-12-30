@@ -53,7 +53,8 @@ with another app.
 
 1. Run `supabase/migrations/20261229150000_foundation.sql`,
    `20261229150200_test_sign_in.sql`, `20261230130000_service_requests.sql`,
-   `20261230150000_team_access.sql`, `20261230160000_report_details.sql` and
+   `20261230150000_team_access.sql`, `20261230160000_report_details.sql`,
+   `20261230180000_open_reports.sql` and
    `supabase/sample_zones.sql` in the project.
    Skip `20261229150100_phone_sign_in.sql`: it links to the project's shared sign-in.
 2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
@@ -97,14 +98,18 @@ Then delete the Khazzan project in Vercel.
   the map area on screen, so name it in the privacy notice too.
 
 - The privacy notice must also name the contact person's details, the address and the photos in a report.
-- Photos sit in the database, at most 3 per report and 60 per customer. Move them to file storage before
+- Open reports carry a mobile number nobody has checked. Confirm it with a code, or block robots, before
+  announcing the page.
+- Photos sit in the database, at most 3 per report, 60 per customer and 200 from people not signed in. Move them to file storage before
   real use, and decide how long to keep them.
 
 ## Requests
 
-A problem is reported in four steps: the tank, the person to contact and the address, the problem, and
-up to 3 photos. The browser makes each photo smaller first, which also removes the location saved in it.
-The new fields are optional in the API, so older phone apps keep working.
+Anyone can report a problem at `/report`, without signing in: tank type, size and mobile number, then
+personal details, the problem, and up to 3 photos. The browser makes each photo smaller first, which also
+removes the location saved in it. `POST /reports` accepts 10 reports an hour from one network address, and
+300 a day in all from people who are not signed in. Signed-in customers find the report in their own list.
+Problem reports through `POST /requests` still work, for the phone app.
 
 A request is not a booking: no price, company or arrival window is attached. Nobody is told when one
 arrives, so the team has to look.

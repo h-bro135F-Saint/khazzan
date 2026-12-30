@@ -21,11 +21,16 @@ export type Tank = {
 export type SizeBand = { type: TankType; band: Band; min_litres: number; max_litres: number | null }
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening'
 export type TankProblem = 'leak' | 'dirty' | 'smell' | 'cover' | 'other'
+export type City = 'dammam' | 'khobar' | 'dhahran' | 'other'
+export type Requester = 'owner' | 'tenant' | 'manager'
 export type Request = {
   id: string; request_number: string; kind: 'cleaning' | 'problem'; status: 'new' | 'confirmed' | 'done' | 'cancelled'
-  property_id: string; property_name: string; preferred_on: string | null; time_of_day: TimeOfDay | null
+  /** Reports sent without a saved tank have no property_id and no tanks. The tank is described in the fields below. */
+  property_id: string | null; property_name: string; preferred_on: string | null; time_of_day: TimeOfDay | null
   disinfection: boolean; problem: TankProblem | null; note: string | null; created_at: string
   contact_name: string | null; contact_phone: string | null; address: string | null
+  contact_email: string | null; city: City | null; district: string | null; requester: Requester | null
+  tank_type: TankType | null; size_band: Band | null; material: Material | null
   /** Ids, in order. */
   photos: string[]
   tanks: { id: string; name: string; type: TankType }[]
