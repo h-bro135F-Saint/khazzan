@@ -8,15 +8,15 @@ export function errorKey(e: unknown): Key {
   return k in texts.en ? (k as Key) : 'e_try_again'
 }
 
-export function useLoad<T>(path: string) {
+export function useLoad<T>(path: string, get: typeof call = call) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState<unknown>()
   const load = useCallback(() => {
     let live = true
     setError(undefined)
-    call<T>('GET', path).then((d) => live && setData(d), (e) => live && setError(e))
+    get<T>('GET', path).then((d) => live && setData(d), (e) => live && setError(e))
     return () => { live = false }
-  }, [path])
+  }, [path, get])
   useEffect(load, [load])
   return { data, error, reload: load, setData }
 }
@@ -101,19 +101,21 @@ export function Choices<T extends string>({ legend, name, value, options, onChan
   )
 }
 
-/** Two-step removal, on the page rather than in a browser pop-up. */
-export function Remove({ label, ask, confirm, onRemove }: { label: string; ask: string; confirm?: string; onRemove: () => Promise<unknown> }) {
+/** Two-step removal, or another step that can't be undone, on the page rather than in a browser pop-up. */
+export function Remove({ label, ask, confirm, stay, tone = 'danger', onRemove }: {
+  label: string; ask: string; confirm?: string; stay?: string; tone?: 'danger' | 'primary'; onRemove: () => Promise<unknown>
+}) {
   const { t } = useText()
   const [open, setOpen] = useState(false)
   const { busy, error, run } = useAction()
-  if (!open) return <button type="button" className="text-button danger" onClick={() => setOpen(true)}>{label}</button>
+  if (!open) return <button type="button" className={tone === 'primary' ? 'secondary' : 'text-button danger'} onClick={() => setOpen(true)}>{label}</button>
   return (
     <div className="remove" role="group" aria-label={label}>
       <p>{ask}</p>
       <Problem error={error} />
       <div className="row">
-        <button type="button" className="secondary" autoFocus onClick={() => setOpen(false)}>{t('keep')}</button>
-        <button type="button" className="primary danger-fill" disabled={busy} onClick={() => run(onRemove)}>{confirm ?? t('remove')}</button>
+        <button type="button" className="secondary" autoFocus onClick={() => setOpen(false)}>{stay ?? t('keep')}</button>
+        <button type="button" className={tone === 'primary' ? 'primary' : 'primary danger-fill'} disabled={busy} onClick={() => run(onRemove)}>{confirm ?? t('remove')}</button>
       </div>
     </div>
   )

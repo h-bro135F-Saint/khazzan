@@ -7,7 +7,7 @@ import { Choices, Field, Loading, Page, Problem, Remove, useAction, useLoad } fr
 const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'evening']
 const PROBLEMS: TankProblem[] = ['leak', 'dirty', 'smell', 'cover', 'other']
 const isOpen = (r: Request) => r.status === 'new' || r.status === 'confirmed'
-const title = (r: Request): Key => (r.kind === 'cleaning' ? 'cleaning_request' : `problem_${r.problem!}`)
+export const requestTitle = (r: Pick<Request, 'kind' | 'problem'>): Key => (r.kind === 'cleaning' ? 'cleaning_request' : `problem_${r.problem!}`)
 
 function daysFromToday(n: number) {
   const d = new Date(today() + 'T00:00:00Z')
@@ -35,7 +35,7 @@ export function RequestList({ items }: { items: Request[] }) {
       {items.map((r) => (
         <li key={r.id}>
           <Link to={`/requests/${r.id}`} className="list-link">
-            <span className="list-row"><span className="list-title">{t(title(r))}</span><span className={'status ' + r.status}>{t(`status_${r.status}`)}</span></span>
+            <span className="list-row"><span className="list-title">{t(requestTitle(r))}</span><span className={'status ' + r.status}>{t(`status_${r.status}`)}</span></span>
             <span>{names.format(r.tanks.map((k) => k.name))}</span>
             {r.preferred_on && <span className="muted">{formatDate(lang, r.preferred_on)}</span>}
           </Link>
@@ -62,7 +62,7 @@ export function RequestPage() {
   const { data: r, error, reload, setData } = useLoad<Request>(`/requests/${id}`)
   if (!r) return <Loading error={error} retry={reload} />
   return (
-    <Page title={t(title(r))} back="/">
+    <Page title={t(requestTitle(r))} back="/">
       <div className="notice">
         <h2>{t(`status_${r.status}`)}</h2>
         <p>{t(`status_${r.status}_hint`)}</p>

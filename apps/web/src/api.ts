@@ -83,6 +83,9 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   return read<T>(r)
 }
 
+/** The team's page. Its session is a cookie of its own, apart from any customer's. */
+export const callTeam = async <T>(method: string, path: string, body?: unknown) => read<T>(await send(method, '/team' + path, body))
+
 export type TestNumber = { phone: string; code: string }
 export const testNumbers = async () => (await read<{ test_numbers: TestNumber[] }>(await send('GET', '/auth/options'))).test_numbers
 export const requestCode = async (phone: string) => read<{ phone: string }>(await send('POST', '/auth/otp/request', { phone }))
