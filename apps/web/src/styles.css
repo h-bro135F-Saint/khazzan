@@ -134,14 +134,26 @@ summary { min-height: 44px; display: flex; align-items: center; color: var(--wat
 .steps .done .step-number, .steps [aria-current] .step-number { background: var(--water); border-color: var(--water); color: #fff; }
 .step-number svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 form h2:focus { outline: none; }
-.check-list > div { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding-block: 8px; border-top: 1px solid var(--line); }
-.check-list dt { grid-column: 1; }
-.check-list dd { grid-column: 1; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
-.check-list dd + dd { grid-area: 1 / 2 / span 2; align-self: center; }
-.plain { font-weight: 400; }
 .photos { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .photos li { display: flex; flex-direction: column; }
 .photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--pale); }
 .file { position: relative; cursor: pointer; }
 .file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .file:has(:focus-visible) { outline: 3px solid #f26b21; outline-offset: 2px; }
+
+.star { color: var(--alert); }
+.wide { max-width: 1140px; }
+.report { display: grid; gap: 16px; align-items: start; }
+.card { display: flex; flex-direction: column; gap: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; min-width: 0; }
+.step-title { display: flex; align-items: center; gap: 10px; }
+.step-title .step-number { background: var(--water); border-color: var(--water); color: #fff; flex: none; }
+.fields { display: grid; gap: 18px 16px; align-items: start; }
+.card .primary:disabled { opacity: 1; background: var(--line); color: var(--quiet); }
+@media (min-width: 640px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) {
+  .report { grid-template-columns: 290px minmax(0, 1fr); }
+  .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card .steps { grid-template-columns: 1fr; gap: 6px; }
+  .card .steps button { flex-direction: row; gap: 12px; font-size: 1rem; text-align: start; padding: 4px 0; }
+  .card .steps li + li::before { display: none; }
+}

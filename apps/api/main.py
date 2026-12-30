@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from khazzan import auth, db, errors, routes, team
+from khazzan import auth, db, errors, reports, routes, team
 
 
 @asynccontextmanager
@@ -23,6 +23,7 @@ errors.install(app)
 v1 = APIRouter(prefix="/api/v1")
 v1.include_router(auth.router)
 v1.include_router(routes.router)
+v1.include_router(reports.router)
 v1.include_router(team.router)
 
 

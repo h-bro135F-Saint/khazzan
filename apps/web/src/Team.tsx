@@ -11,8 +11,9 @@ type Row = Pick<Request, 'id' | 'request_number' | 'kind' | 'status' | 'problem'
   & { customer_name: string | null; district: string; tank_count: number }
 type Listed = { counts: Record<View, number>; items: Row[] }
 type Detail = Omit<Request, 'tanks' | 'property_id' | 'property_name'> & {
-  customer: { name: string | null; phone: string; language: Lang }
-  property: { name: string; type: PropertyType; district: string; latitude: number; longitude: number; access_notes: string | null }
+  /** Null when the report came from someone who wasn't signed in. */
+  customer: { name: string | null; phone: string; language: Lang } | null
+  property: { name: string; type: PropertyType; district: string; latitude: number; longitude: number; access_notes: string | null } | null
   tanks: { id: string; tank_number: string; name: string; type: TankType; size_band: Band; litres: number | null
     material: Material; location_note: string | null; last_cleaned_on: string | null }[]
 }
@@ -173,7 +174,7 @@ function TeamRequest() {
   }
   const { customer, property } = r
   // The person named in the report comes first. The account's own details are the fallback.
-  const contact = { name: r.contact_name ?? customer.name, phone: r.contact_phone ?? customer.phone }
+  const contact = { name: r.contact_name ?? customer?.name, phone: r.contact_phone ?? customer?.phone }
   return (
     <Page title={t(requestTitle(r))} back={`/team?view=${viewOf(r.status)}`}>
       <p className="list-row"><bdi dir="ltr">{r.request_number}</bdi><span className={'status ' + r.status}>{t(`status_${r.status}`)}</span></p>
@@ -181,32 +182,36 @@ function TeamRequest() {
       <section className="notice">
         <h2>{contact.name ?? t('customer')}</h2>
         <a className="primary" href={`tel:${contact.phone}`}>{t('call')} <bdi dir="ltr">{contact.phone}</bdi></a>
-        {contact.phone !== customer.phone && <p>{t('customer')}: <bdi>{customer.name}</bdi> <a href={`tel:${customer.phone}`}><bdi dir="ltr">{customer.phone}</bdi></a></p>}
-        <p>{t('speaks')} {t(customer.language === 'ar' ? 'arabic' : 'english')}</p>
+        {customer && contact.phone !== customer.phone && <p>{t('customer')}: <bdi>{customer.name}</bdi> <a href={`tel:${customer.phone}`}><bdi dir="ltr">{customer.phone}</bdi></a></p>}
+        {r.contact_email && <a className="text-link" href={`mailto:${r.contact_email}`}><bdi dir="ltr">{r.contact_email}</bdi></a>}
+        <p>{customer ? `${t('speaks')} ${t(customer.language === 'ar' ? 'arabic' : 'english')}` : t('not_checked')}</p>
       </section>
       <dl className="facts">
         {r.preferred_on && <div><dt>{t('wants')}</dt><dd>{formatDate(lang, r.preferred_on)}</dd><dd>{t(r.time_of_day!)}</dd></div>}
         {r.kind === 'cleaning' && <div><dt>{t('disinfection')}</dt><dd>{t(r.disinfection ? 'yes' : 'no')}</dd></div>}
+        {r.requester && <div><dt>{t('requester')}</dt><dd>{t(`requester_${r.requester}`)}</dd></div>}
         <div><dt>{t('sent')}</dt><dd>{formatTime(lang, r.created_at)}</dd></div>
       </dl>
       {r.note && <div><h2>{t('note')}</h2><p className="written">{r.note}</p></div>}
       {r.photos.length > 0 && <section className="group">
-        <h2>{t('step_photos')}</h2>
+        <h2>{t('photos')}</h2>
         <ul className="photos">{r.photos.map((p, i) => {
           const src = `/api/v1/team/requests/${r.id}/photos/${p}`
           return <li key={p}><a href={src} target="_blank" rel="noreferrer"><img src={src} alt={`${t('photo')} ${i + 1}`} /></a></li>
         })}</ul>
       </section>}
       <section>
-        <h2>{t('property')}</h2>
-        <p><Parts of={[property.name, t(property.type), property.district]} /></p>
+        <h2>{t(property ? 'property' : 'address')}</h2>
+        <p><Parts of={property ? [property.name, t(property.type), property.district] : [r.city && t(r.city === 'other' ? 'city_other' : r.city), r.district]} /></p>
         {r.address && <p className="written">{t('address')}: <bdi>{r.address}</bdi></p>}
-        {property.access_notes && <p className="written">{t('access_notes')}: <bdi>{property.access_notes}</bdi></p>}
-        <a className="text-link" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${property.latitude},${property.longitude}`}>{t('open_map')}</a>
+        {property?.access_notes && <p className="written">{t('access_notes')}: <bdi>{property.access_notes}</bdi></p>}
+        {property && <a className="text-link" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${property.latitude},${property.longitude}`}>{t('open_map')}</a>}
       </section>
       <section>
         <h2>{t('tanks')}</h2>
         <ul className="list">
+          {!r.tanks.length && r.tank_type && <li className="team-tank"><span className="list-title">{t(r.tank_type === 'rooftop' ? 'tank_rooftop' : 'tank_ground')}</span>
+            <span><Parts of={[r.size_band && t(r.size_band), t(!r.material || r.material === 'unknown' ? 'material_unknown' : r.material)]} /></span></li>}
           {r.tanks.map((k) => (
             <li key={k.id} className="team-tank">
               <span className="list-row"><span className="list-title">{k.name}</span><bdi dir="ltr" className="muted">{k.tank_number}</bdi></span>
