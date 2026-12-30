@@ -2,7 +2,8 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { call, type Property, type PropertyType, type Tank, type Zone } from './api'
 import { formatDate, tankCount, today, useText } from './i18n'
-import { type Point, parseLocation } from './location'
+import { isPostalCode, type Point, parseLocation } from './location'
+import { MapPicker } from './MapPicker'
 import { Choices, Field, Loading, Page, Problem, Remove, TankPicture, useAction, useLoad } from './ui'
 
 export const zoneName = (z: Zone, lang: string) => (lang === 'ar' ? z.name_ar : z.name_en)
@@ -102,7 +103,7 @@ function PropertyFields({ initial }: { initial?: Property }) {
   const [district, setDistrict] = useState(initial?.district ?? '')
   const [notes, setNotes] = useState(initial?.access_notes ?? '')
   const [place, setPlace] = useState(initial ? `${initial.latitude}, ${initial.longitude}` : '')
-  const [placeError, setPlaceError] = useState<'location_bad' | 'location_denied' | 'location_need'>()
+  const [placeError, setPlaceError] = useState<'location_bad' | 'location_postal' | 'location_denied' | 'location_need'>()
   const [coverage, setCoverage] = useState<Coverage>()
   const [joined, setJoined] = useState(false)
   const save = useAction()
@@ -132,9 +133,10 @@ function PropertyFields({ initial }: { initial?: Property }) {
       () => setPlaceError('location_denied'), { enableHighAccuracy: true, timeout: 15000 },
     )
   }
+  const badPlace = () => (isPostalCode(place) ? 'location_postal' : 'location_bad')
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!point) return setPlaceError(place.trim() ? 'location_bad' : 'location_need')
+    if (!point) return setPlaceError(place.trim() ? badPlace() : 'location_need')
     void save.run(async () => {
       const body = { name, type, district, ...(point as Point), access_notes: notes.trim() || null }
       const p = initial ? await call<Property>('PATCH', `/properties/${initial.id}`, body) : await call<Property>('POST', '/properties', body)
@@ -149,8 +151,13 @@ function PropertyFields({ initial }: { initial?: Property }) {
         <fieldset>
           <legend>{t('location')}</legend>
           <button type="button" className="secondary" onClick={locate}>{t('use_location')}</button>
-          <Field label={t('location_paste')}>{(p) => <input {...p} dir="ltr" value={place} onChange={(e) => { setPlace(e.target.value); setPlaceError(undefined) }}
-            onBlur={() => place.trim() && !point && setPlaceError('location_bad')} />}</Field>
+          <p>{t('map_hint')}</p>
+          <MapPicker point={point} onPick={(p) => { setPlace(`${p.latitude}, ${p.longitude}`); setPlaceError(undefined) }} />
+          <details>
+            <summary>{t('location_link')}</summary>
+            <Field label={t('location_paste')}>{(p) => <input {...p} dir="ltr" value={place} onChange={(e) => { setPlace(e.target.value); setPlaceError(undefined) }}
+              onBlur={() => place.trim() && !point && setPlaceError(badPlace())} />}</Field>
+          </details>
           {placeError && <div className="problem" role="alert"><p>{t(placeError)}</p></div>}
           <div aria-live="polite">
             {area.busy && <p className="muted">{t('checking')}</p>}

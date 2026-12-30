@@ -100,3 +100,11 @@ dt { font-size: .8125rem; color: var(--quiet); }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .facts dd { font-weight: 600; overflow-wrap: anywhere; }
 @media (min-width: 560px) { .tank-hero { margin-inline: 0; border-radius: 18px; } }
+
+.map-picker { display: flex; flex-direction: column; gap: 8px; }
+.cities { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cities button { min-height: 44px; padding: 6px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink); font-weight: 600; }
+.map { height: 300px; border: 2px solid var(--edge); border-radius: 12px; z-index: 0; font: inherit; background: var(--pale); cursor: pointer; }
+.map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; color: var(--ink); }
+.pin svg { display: block; }
+summary { min-height: 44px; display: flex; align-items: center; color: var(--water); font-weight: 600; cursor: pointer; }
