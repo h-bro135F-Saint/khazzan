@@ -5,7 +5,7 @@
   "description": "اطلب تنظيف خزانك وتابع سجله",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "/sign-in",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
