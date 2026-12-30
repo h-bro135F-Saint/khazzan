@@ -23,10 +23,11 @@ function Frame({ title, me, children }: { title?: string; me: Me | null; childre
       <a className="skip" href="#page">{w.nav.skip}</a>
       <header className={title ? 'site-bar' : 'site-bar on-sky'} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
         <Link to="/" className="site-brand">{t('brand')}</Link>
+        {me && <Link to="/my-tanks" className="tanks-link">{w.nav.my_tanks}</Link>}
         <button type="button" className="menu-button" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>{w.nav.menu}</button>
         <nav id="site-menu" className={open ? 'open' : undefined} aria-label={w.nav.main}>
           {PAGES.map(([to, k]) => <NavLink key={to} to={to}>{w.nav[k]}</NavLink>)}
-          <Link to={me ? '/' : '/sign-in'}>{me ? w.nav.my_tanks : w.nav.sign_in}</Link>
+          {!me && <Link to="/sign-in">{w.nav.sign_in}</Link>}
           <button type="button" lang={lang === 'ar' ? 'en' : 'ar'} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>{t('other_lang')}</button>
         </nav>
       </header>

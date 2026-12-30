@@ -70,7 +70,7 @@ export function PropertyPage() {
   }
   const p = property.data
   return (
-    <Page title={p.name} back="/">
+    <Page title={p.name} back="/my-tanks">
       <p>{t(p.type)}{lang === 'ar' ? '، ' : ', '}{p.district}{p.zone && <><br />{t('in_area')} {zoneName(p.zone, lang)}</>}</p>
       {p.access_notes && <p className="muted">{p.access_notes}</p>}
       <h2>{t('tanks')}</h2>
@@ -93,7 +93,7 @@ export function PropertyPage() {
       <Link className="primary" to={`/properties/${p.id}/tanks/new`}>{t('add_tank')}</Link>
       <Link className="secondary" to={`/properties/${p.id}/edit`}>{t('edit_property')}</Link>
       <Remove label={t('remove_property')} ask={t('remove_property_ask')}
-        onRemove={async () => { await call('DELETE', `/properties/${p.id}`); void go('/', { replace: true }) }} />
+        onRemove={async () => { await call('DELETE', `/properties/${p.id}`); void go('/my-tanks', { replace: true }) }} />
     </Page>
   )
 }
@@ -157,7 +157,7 @@ function PropertyFields({ initial }: { initial?: Property }) {
     })
   }
   return (
-    <Page title={t(initial ? 'edit_property' : 'add_property')} back={initial ? `/properties/${initial.id}` : '/'}>
+    <Page title={t(initial ? 'edit_property' : 'add_property')} back={initial ? `/properties/${initial.id}` : '/my-tanks'}>
       <form onSubmit={submit}>
         <Field label={t('property_name')} hint={t('property_name_hint')}>{(p) => <input {...p} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Choices legend={t('property_type')} name="type" value={type} onChange={setType} options={TYPES.map((v) => ({ value: v, label: t(v) }))} />
