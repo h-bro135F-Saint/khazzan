@@ -3,7 +3,7 @@ import type { Lang } from './api'
 
 const en = {
   brand: 'Khazzan', tagline: 'Every tank’s cleaning, on record',
-  test_note: 'Test version. Use sample data only. No one will come to clean.',
+  test_note: 'Test version. Sample data only. No one will come.',
   test_sign_in: 'Sign in with a sample number', test_code: 'code', code_for: 'For',
   e_test_number_only: 'This test version only accepts the sample numbers below.',
   other_lang: 'العربية',
