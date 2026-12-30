@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { call, type Me, type Property, type Request, type Tank, type TimeOfDay } from './api'
+import { call, type Property, type Request, type Tank, type TimeOfDay } from './api'
 import { formatDate, type Key, today, useText } from './i18n'
-import { ReportSteps, SentPhotos } from './Report'
+import { SentPhotos } from './Report'
 import { saudiMobile } from './phone'
 import { Choices, Field, Loading, Page, Problem, Remove, useAction, useLoad } from './ui'
 
@@ -19,11 +19,11 @@ function daysFromToday(n: number) {
 /** The two things a customer comes to do. */
 export function Actions({ tank }: { tank?: string }) {
   const { t } = useText()
-  const q = tank ? `&tank=${tank}` : ''
+  const q = tank ? `?tank=${tank}` : ''
   return (
     <div className="actions">
-      <Link className="primary" to={`/requests/new?kind=cleaning${q}`}>{t('ask_cleaning')}</Link>
-      <Link className="secondary" to={`/requests/new?kind=problem${q}`}>{t('report_problem')}</Link>
+      <Link className="primary" to={`/requests/new${q}`}>{t('ask_cleaning')}</Link>
+      <Link className="secondary" to={`/report${q}`}>{t('report_problem')}</Link>
     </div>
   )
 }
@@ -37,7 +37,7 @@ export function RequestList({ items }: { items: Request[] }) {
         <li key={r.id}>
           <Link to={`/requests/${r.id}`} className="list-link">
             <span className="list-row"><span className="list-title">{t(requestTitle(r))}</span><span className={'status ' + r.status}>{t(`status_${r.status}`)}</span></span>
-            <span>{names.format(r.tanks.map((k) => k.name))}</span>
+            <span>{r.tanks.length ? names.format(r.tanks.map((k) => k.name)) : r.tank_type && t(r.tank_type === 'rooftop' ? 'tank_rooftop' : 'tank_ground')}</span>
             {r.preferred_on && <span className="muted">{formatDate(lang, r.preferred_on)}</span>}
           </Link>
         </li>
@@ -70,8 +70,9 @@ export function RequestPage() {
       </div>
       <dl className="facts">
         <div><dt>{t('request_number')}</dt><dd><bdi dir="ltr">{r.request_number}</bdi></dd></div>
-        <div><dt>{t('property')}</dt><dd>{r.property_name}</dd></div>
-        <div><dt>{t('tanks')}</dt>{r.tanks.map((k) => <dd key={k.id}>{k.name}</dd>)}</div>
+        <div><dt>{t(r.property_id ? 'property' : 'district')}</dt><dd>{r.property_name}</dd></div>
+        <div><dt>{t('tanks')}</dt>{r.tanks.map((k) => <dd key={k.id}>{k.name}</dd>)}
+          {!r.tanks.length && r.tank_type && <dd>{t(r.tank_type === 'rooftop' ? 'tank_rooftop' : 'tank_ground')}</dd>}</div>
         {r.preferred_on && <div><dt>{t('preferred_time')}</dt><dd>{formatDate(lang, r.preferred_on)}</dd><dd>{t(r.time_of_day!)}</dd></div>}
         {r.contact_phone && <div><dt>{t('contact')}</dt>{r.contact_name && <dd>{r.contact_name}</dd>}<dd><bdi dir="ltr">{saudiMobile(r.contact_phone) ?? r.contact_phone}</bdi></dd></div>}
         {r.address && <div><dt>{t('address')}</dt><dd>{r.address}</dd></div>}
@@ -85,10 +86,9 @@ export function RequestPage() {
   )
 }
 
-export function RequestForm({ me }: { me: Me }) {
+export function RequestForm() {
   const { t } = useText()
   const [query] = useSearchParams()
-  const problem = query.get('kind') === 'problem'
   const properties = useLoad<{ items: Property[] }>('/properties?limit=100')
   const tanks = useLoad<{ items: Tank[] }>('/tanks?limit=100')
   if (!properties.data || !tanks.data) {
@@ -98,14 +98,13 @@ export function RequestForm({ me }: { me: Me }) {
   const places = all.filter((p) => tanks.data!.items.some((k) => k.property_id === p.id))
   if (!places.length) {
     return (
-      <Page title={t(problem ? 'report_problem' : 'ask_cleaning')} back="/">
+      <Page title={t('ask_cleaning')} back="/">
         <p>{t('need_tank_first')}</p>
         <Link className="primary" to={all.length ? `/properties/${all[0]!.id}/tanks/new` : '/properties/new'}>{t(all.length ? 'add_tank' : 'add_property')}</Link>
       </Page>
     )
   }
-  const props = { places, tanks: tanks.data.items, first: query.get('tank') }
-  return problem ? <ReportSteps me={me} {...props} /> : <CleaningForm {...props} />
+  return <CleaningForm places={places} tanks={tanks.data.items} first={query.get('tank')} />
 }
 
 function CleaningForm({ places, tanks, first }: { places: Property[]; tanks: Tank[]; first: string | null }) {

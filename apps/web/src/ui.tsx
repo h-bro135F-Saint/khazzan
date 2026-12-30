@@ -44,11 +44,11 @@ export function Problem({ error, retry }: { error: unknown; retry?: () => void }
   )
 }
 
-export function Page({ title, back, children }: { title: string; back?: string; children: ReactNode }) {
+export function Page({ title, back, wide, children }: { title: string; back?: string; wide?: boolean; children: ReactNode }) {
   const { t } = useText()
   useEffect(() => { document.title = `${title} | ${t('brand')}` }, [title, t])
   return (
-    <main>
+    <main className={wide ? 'wide' : undefined}>
       <header className="page-head">
         {back && (
           <Link to={back} className="back" aria-label={t('back')}>
@@ -67,14 +67,14 @@ export function Loading({ error, retry }: { error?: unknown; retry?: () => void 
   return <main>{error ? <Problem error={error} retry={retry} /> : <p role="status" className="muted">{t('loading')}</p>}</main>
 }
 
-export function Field({ label, hint, optional, children }: {
-  label: string; hint?: string; optional?: boolean; children: (p: { id: string; 'aria-describedby'?: string }) => ReactNode
+export function Field({ label, hint, optional, required, children }: {
+  label: string; hint?: string; required?: boolean; optional?: boolean; children: (p: { id: string; 'aria-describedby'?: string }) => ReactNode
 }) {
   const id = useId()
   const { t } = useText()
   return (
     <div className="field">
-      <label htmlFor={id}>{label}{optional && <span className="optional"> ({t('optional')})</span>}</label>
+      <label htmlFor={id}>{label}{optional && <span className="optional"> ({t('optional')})</span>}{required && <span className="star" aria-hidden="true"> *</span>}</label>
       {children({ id, 'aria-describedby': hint ? id + 'h' : undefined })}
       {hint && <p className="hint" id={id + 'h'}>{hint}</p>}
     </div>

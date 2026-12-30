@@ -29,6 +29,9 @@ _DB_CODES = {
     "KZ005": (409, "already_requested"),
     "KZ006": (409, "open_request"),
     "KZ007": (409, "too_many_photos"),
+    "KZ008": (429, "too_many_attempts"),
+    "KZ009": (403, "account_inactive"),
+    "KZ010": (404, "not_found"),
     "42501": (403, "not_allowed"),
     "23505": (409, "already_exists"),
 }

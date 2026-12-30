@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { call, type Me, requestCode, type TestNumber, testNumbers, verifyCode } from './api'
 import { useText } from './i18n'
 import { Field, Problem, TankPicture, useAction } from './ui'
@@ -29,6 +30,7 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
         <TankPicture type="rooftop" />
       </div>
       <main>
+        {!sentTo && <div className="group"><Link className="secondary" to="/report">{t('report_problem')}</Link><p className="hint">{t('report_open')}</p></div>}
         {!sentTo ? (
           <form onSubmit={send}>
             <h1 className="sr-only">{t('check_code')}</h1>

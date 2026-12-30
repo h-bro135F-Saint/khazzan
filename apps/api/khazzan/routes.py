@@ -368,12 +368,15 @@ class RequestIn(Body):
 
 
 _REQUEST = """
-  select r.id, r.request_number, r.kind, r.status, r.property_id, p.name as property_name, r.preferred_on,
-    r.time_of_day, r.disinfection, r.problem, r.note, r.contact_name, r.contact_phone, r.address, r.created_at,
-    (select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'type', t.type) order by t.created_at, t.id)
-     from khazzan.service_request_tanks k join khazzan.tanks t on t.id = k.tank_id where k.request_id = r.id) as tanks,
+  select r.id, r.request_number, r.kind, r.status, r.property_id, r.preferred_on,
+    -- An open report has no saved property. Older phone apps still expect a name and a list.
+    coalesce(p.name, r.district) as property_name,
+    r.time_of_day, r.disinfection, r.problem, r.note, r.contact_name, r.contact_phone, r.contact_email, r.city, r.district, r.address,
+    r.requester, r.tank_type, r.size_band, r.material, r.created_at,
+    coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'type', t.type) order by t.created_at, t.id)
+     from khazzan.service_request_tanks k join khazzan.tanks t on t.id = k.tank_id where k.request_id = r.id), '[]') as tanks,
     array(select f.id from khazzan.request_photos f where f.request_id = r.id order by f.position) as photos
-  from khazzan.service_requests r join khazzan.properties p on p.id = r.property_id
+  from khazzan.service_requests r left join khazzan.properties p on p.id = r.property_id
   where r.user_id = auth.uid()"""
 
 

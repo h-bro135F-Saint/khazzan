@@ -5,6 +5,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { ApiError, call, type Lang, type Me, resume, signOut, whenSignedOut } from './api'
 import { LangContext, savedLang, saveLang, useText } from './i18n'
 import { PropertyForm, PropertyList, PropertyPage } from './Properties'
+import { ReportPage } from './Report'
 import { RequestForm, RequestPage, RequestsPage } from './Requests'
 import { SignIn, Welcome } from './SignIn'
 import './styles.css'
@@ -60,27 +61,37 @@ function App() {
   return (
     <LangContext value={language}>
       <Banner />
-      {me === undefined ? <Loading error={error} retry={start} />
-        : me === null ? <SignIn onDone={signedIn} />
-        : !me.name || !me.consents.service ? <Welcome me={me} onDone={setMe} />
-        : <>
-          <TopBar />
-          <Routes>
-            <Route path="/" element={<PropertyList />} />
-            <Route path="/account" element={<Account me={me} onSignOut={() => setMe(null)} />} />
-            <Route path="/properties/new" element={<PropertyForm />} />
-            <Route path="/properties/:id" element={<PropertyPage />} />
-            <Route path="/properties/:id/edit" element={<PropertyForm />} />
-            <Route path="/properties/:id/tanks/new" element={<TankForm />} />
-            <Route path="/requests" element={<RequestsPage />} />
-            <Route path="/requests/new" element={<RequestForm me={me} />} />
-            <Route path="/requests/:id" element={<RequestPage />} />
-            <Route path="/tanks/:id" element={<TankPage />} />
-            <Route path="/tanks/:tankId/edit" element={<TankForm />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </>}
+      {me === undefined ? <Loading error={error} retry={start} /> : (
+        <Routes>
+          <Route path="/report" element={<ReportPage me={me} />} />
+          <Route path="*" element={me === null ? <SignIn onDone={signedIn} />
+            : !me.name || !me.consents.service ? <Welcome me={me} onDone={setMe} />
+            : <SignedIn me={me} onSignOut={() => setMe(null)} />} />
+        </Routes>
+      )}
     </LangContext>
+  )
+}
+
+function SignedIn({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+  return (
+    <>
+      <TopBar />
+      <Routes>
+        <Route path="/" element={<PropertyList />} />
+        <Route path="/account" element={<Account me={me} onSignOut={onSignOut} />} />
+        <Route path="/properties/new" element={<PropertyForm />} />
+        <Route path="/properties/:id" element={<PropertyPage />} />
+        <Route path="/properties/:id/edit" element={<PropertyForm />} />
+        <Route path="/properties/:id/tanks/new" element={<TankForm />} />
+        <Route path="/requests" element={<RequestsPage />} />
+        <Route path="/requests/new" element={<RequestForm />} />
+        <Route path="/requests/:id" element={<RequestPage />} />
+        <Route path="/tanks/:id" element={<TankPage />} />
+        <Route path="/tanks/:tankId/edit" element={<TankForm />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   )
 }
 function Banner() { const { t } = useText(); return <p className="banner">{t('test_note')}</p> }
