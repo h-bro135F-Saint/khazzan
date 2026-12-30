@@ -106,7 +106,7 @@ Then delete the Khazzan project in Vercel.
 ## The company's website
 
 The front page and `/services`, `/how-we-work`, `/about`, `/contact` and `/privacy` are open to everyone and
-work even when the API is down. Signed-in customers get their tanks at `/` instead; `/sign-in` is the sign-in
+work even when the API is down. Customers find their tanks at `/my-tanks`; `/sign-in` is the sign-in
 page. The words are in `apps/web/src/site/words.ts`. The phone, WhatsApp, email, address and commercial
 registration are in `apps/web/src/site/company.ts`: a line left `null` shows as "Coming soon".
 

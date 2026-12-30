@@ -51,7 +51,7 @@ export function RequestsPage() {
   const { data, error, reload } = useLoad<{ items: Request[] }>('/requests?limit=100')
   if (!data) return <Loading error={error} retry={reload} />
   return (
-    <Page title={t('requests')} back="/">
+    <Page title={t('requests')} back="/my-tanks">
       {data.items.length ? <RequestList items={data.items} /> : <p>{t('no_requests')}</p>}
     </Page>
   )
@@ -63,7 +63,7 @@ export function RequestPage() {
   const { data: r, error, reload, setData } = useLoad<Request>(`/requests/${id}`)
   if (!r) return <Loading error={error} retry={reload} />
   return (
-    <Page title={t(requestTitle(r))} back="/">
+    <Page title={t(requestTitle(r))} back="/my-tanks">
       <div className="notice">
         <h2>{t(`status_${r.status}`)}</h2>
         <p>{t(`status_${r.status}_hint`)}</p>
@@ -98,7 +98,7 @@ export function RequestForm() {
   const places = all.filter((p) => tanks.data!.items.some((k) => k.property_id === p.id))
   if (!places.length) {
     return (
-      <Page title={t('ask_cleaning')} back="/">
+      <Page title={t('ask_cleaning')} back="/my-tanks">
         <p>{t('need_tank_first')}</p>
         <Link className="primary" to={all.length ? `/properties/${all[0]!.id}/tanks/new` : '/properties/new'}>{t(all.length ? 'add_tank' : 'add_property')}</Link>
       </Page>
@@ -132,7 +132,7 @@ function CleaningForm({ places, tanks, first }: { places: Property[]; tanks: Tan
     })
   }
   return (
-    <Page title={t('ask_cleaning')} back={start ? `/tanks/${start.id}` : '/'}>
+    <Page title={t('ask_cleaning')} back={start ? `/tanks/${start.id}` : '/my-tanks'}>
       <form onSubmit={submit}>
         {places.length > 1 && <Choices legend={t('which_property')} name="property" value={place}
           options={places.map((p) => ({ value: p.id, label: p.name, note: p.district }))} onChange={(p) => { setPlace(p); setChosen(only(tanksAt(p))) }} />}

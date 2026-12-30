@@ -20,7 +20,7 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const { t, lang, setLang } = useText()
   const { busy, error, run } = useAction()
   return (
-    <Page title={t('account')} back="/">
+    <Page title={t('account')} back="/my-tanks">
       <dl className="facts">
         <div><dt>{t('your_name')}</dt><dd>{me.name}</dd></div>
         <div><dt>{t('mobile')}</dt><dd><bdi dir="ltr">{me.phone}</bdi></dd></div>
@@ -32,9 +32,6 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     </Page>
   )
 }
-
-/** Lets a returning customer wait for their tanks instead of seeing the company's front page first. */
-const wasSignedIn = () => localStorage.getItem('khazzan_member') === '1'
 
 function App() {
   const [lang, setLangState] = useState<Lang>(savedLang)
@@ -55,7 +52,6 @@ function App() {
     try { setMe((await resume()) ? await call<Me>('GET', '/me') : null) } catch (e) { setError(e) }
   }, [])
   useEffect(() => { whenSignedOut(() => setMe(null)); void start() }, [start])
-  useEffect(() => { if (me !== undefined) localStorage.setItem('khazzan_member', me ? '1' : '') }, [me])
   const who = me ?? null
   const signedIn = async () => {
     try {
@@ -70,15 +66,15 @@ function App() {
       <Banner />
       <Routes>
         {/* The company's pages never wait for the sign-in service. */}
+        <Route path="/" element={<SiteHome me={who} />} />
         <Route path="/services" element={<ServicesPage me={who} />} />
         <Route path="/how-we-work" element={<HowPage me={who} />} />
         <Route path="/about" element={<AboutPage me={who} />} />
         <Route path="/contact" element={<ContactPage me={who} />} />
         <Route path="/privacy" element={<PrivacyPage me={who} />} />
-        {(me === null || (me === undefined && !wasSignedIn())) && <Route path="/" element={<SiteHome me={null} />} />}
         {me === undefined ? <Route path="*" element={<Loading error={error} retry={start} />} /> : <>
           <Route path="/report" element={<ReportPage me={me} />} />
-          {/* Any other address asks for sign-in, then opens. /sign-in itself then leads home. */}
+          {/* Any other address asks for sign-in, then opens. /sign-in itself then leads to /my-tanks. */}
           <Route path="*" element={me === null ? <SignIn onDone={signedIn} />
             : !me.name || !me.consents.service ? <Welcome me={me} onDone={setMe} />
             : <SignedIn me={me} onSignOut={() => setMe(null)} />} />
@@ -93,7 +89,7 @@ function SignedIn({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     <>
       <TopBar />
       <Routes>
-        <Route path="/" element={<PropertyList />} />
+        <Route path="/my-tanks" element={<PropertyList />} />
         <Route path="/account" element={<Account me={me} onSignOut={onSignOut} />} />
         <Route path="/properties/new" element={<PropertyForm />} />
         <Route path="/properties/:id" element={<PropertyPage />} />
@@ -104,7 +100,7 @@ function SignedIn({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         <Route path="/requests/:id" element={<RequestPage />} />
         <Route path="/tanks/:id" element={<TankPage />} />
         <Route path="/tanks/:tankId/edit" element={<TankForm />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/my-tanks" replace />} />
       </Routes>
     </>
   )
@@ -112,7 +108,7 @@ function SignedIn({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 function Banner() { const { t } = useText(); return <p className="banner">{t('test_note')}</p> }
 function TopBar() {
   const { t } = useText()
-  return <nav className="top"><Link to="/" className="brand">{t('brand')}</Link><Link to="/account">{t('account')}</Link></nav>
+  return <nav className="top"><Link to="/" className="brand">{t('brand')}</Link><span><Link to="/">{t('website')}</Link><Link to="/account">{t('account')}</Link></span></nav>
 }
 
 createRoot(document.getElementById('root')!).render(

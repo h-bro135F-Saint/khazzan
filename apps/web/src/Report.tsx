@@ -134,7 +134,7 @@ function ReportForm({ me, saved }: { me: Me | null; saved: Saved | null }) {
     )
   }
   return (
-    <Page title={t('report_title')} back={saved ? `/tanks/${saved.tank.id}` : '/'} wide>
+    <Page title={t('report_title')} back={saved ? `/tanks/${saved.tank.id}` : me ? '/my-tanks' : '/'} wide>
       <div className="report">
         <nav className="card" aria-labelledby="steps-title">
           <h2 id="steps-title">{t('finish_steps')}</h2>
