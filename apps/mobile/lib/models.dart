@@ -55,11 +55,18 @@ extension type ServiceRequest(Map<String, dynamic> _j) {
   bool get isCleaning => _j['kind'] == 'cleaning';
   String get status => _j['status'] as String;
   bool get isOpen => status == 'new' || status == 'confirmed';
+  /// Reports sent without a saved tank have no property and no tanks. They say the district and the tank type instead.
+  bool get hasProperty => _j['property_id'] != null;
+  String? get tankType => _j['tank_type'] as String?;
   String get propertyName => _j['property_name'] as String;
   String? get preferredOn => _j['preferred_on'] as String?;
   String? get timeOfDay => _j['time_of_day'] as String?;
   bool get disinfection => _j['disinfection'] as bool;
   String? get note => _j['note'] as String?;
+  String? get contactName => _j['contact_name'] as String?;
+  String? get contactPhone => _j['contact_phone'] as String?;
+  String? get address => _j['address'] as String?;
+  List<String> get photos => [...?(_j['photos'] as List?)?.cast<String>()];
   List<String> get tankNames => [for (final t in _j['tanks'] as List) t['name'] as String];
 
   /// The key of its title in words.dart.

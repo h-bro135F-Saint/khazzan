@@ -119,3 +119,14 @@ String tankCount(int n, {required bool ar}) {
   final last = n % 100;
   return last >= 3 && last <= 10 ? '$n خزانات' : last >= 11 ? '$n خزانًا' : '$n خزان';
 }
+
+/// Turns Arabic digits into Latin ones.
+String latinDigits(String text) =>
+    text.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!)}');
+
+/// The number as people write it, 05…, or null when it isn't a Saudi mobile. The server has the final say.
+String? saudiMobile(String raw) {
+  final plain = latinDigits(raw).replaceAll(RegExp(r'[\s()\-\u200e\u200f\u202a-\u202e\u2066-\u2069]'), '');
+  final m = RegExp(r'^(?:\+?966|00966|0)?(5\d{8})$').firstMatch(plain);
+  return m == null ? null : '0${m[1]}';
+}

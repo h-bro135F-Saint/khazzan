@@ -250,5 +250,4 @@ class _TankFieldsState extends State<_TankFields> with Saving {
 }
 
 /// Reads a whole number typed with Latin or Arabic digits.
-int? readNumber(String text) => int.tryParse(
-    text.trim().replaceAll(RegExp('[,٬]'), '').replaceAllMapped(RegExp('[٠-٩]'), (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!)}'));
+int? readNumber(String text) => int.tryParse(latinDigits(text.trim().replaceAll(RegExp('[,٬]'), '')));

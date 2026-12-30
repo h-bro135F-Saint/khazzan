@@ -50,6 +50,10 @@ class FakeServer {
       return body!['refresh_token'] == refresh ? session() : no(401, 'signed_out');
     }
     if (path == '/auth/logout') return http.Response('', 204);
+    if (path == '/reports' && r.headers['Authorization'] == null) {
+      sent.add(('open report', body));
+      return failWith == null ? ok({'request_number': 'KR-1001', 'id': null}, 201) : no(429, failWith!);
+    }
     if (r.headers['Authorization'] != 'Bearer $access') return no(401, 'signed_out');
     if (r.method != 'GET') {
       sent.add(('${r.method} $path', body));
@@ -68,17 +72,34 @@ class FakeServer {
         return ok({'items': tanks});
       case ('GET', '/requests'):
         return ok({'items': requests});
+      case ('GET', '/tanks/t1'):
+        return ok(tanks.first);
+      case ('GET', '/properties/p1'):
+        return ok(properties.first);
+      case ('POST', '/reports'):
+        final saved = body!['tank_id'] != null;
+        requests = [
+          {
+            ...body, 'id': 'q1', 'request_number': 'KR-1001', 'status': 'new', 'kind': 'problem', 'preferred_on': null, 'time_of_day': null,
+            'disinfection': false, 'contact_name': '${body['first_name']} ${body['last_name']}', 'property_id': saved ? 'p1' : null,
+            'property_name': saved ? 'Home' : body['district'], 'tanks': [if (saved) tanks.first],
+            'photos': [for (var i = 0; i < (body['photos'] as List).length; i++) 'f$i'],
+          },
+        ];
+        return ok({'request_number': 'KR-1001', 'id': 'q1'}, 201);
       case ('POST', '/requests'):
-        final made = {
-          'id': 'q1', 'request_number': 'KR-1001', 'status': 'new', 'property_name': 'Home', 'preferred_on': null, 'time_of_day': null,
-          'disinfection': false, 'problem': null, ...body!,
-          'tanks': [for (final k in tanks) if ((body['tank_ids'] as List).contains(k['id'])) k],
-        };
-        requests = [made];
-        return ok(made, 201);
+        requests = [
+          {
+            'id': 'q1', 'request_number': 'KR-1001', 'status': 'new', 'property_name': 'Home', 'disinfection': false, 'problem': null, 'photos': [],
+            ...body!, 'tanks': [for (final k in tanks) if ((body['tank_ids'] as List).contains(k['id'])) k],
+          },
+        ];
+        return ok(requests.single, 201);
       case ('POST', '/requests/q1/cancel'):
         requests = [{...requests.single, 'status': 'cancelled'}];
         return ok(requests.single);
+      case ('GET', '/requests/q1/photos/f0'):
+        return http.Response.bytes(base64Decode(((sent.last.$2! as Map)['photos'] as List).first as String), 200);
       case ('GET', '/requests/q1'):
         return ok(requests.single);
     }

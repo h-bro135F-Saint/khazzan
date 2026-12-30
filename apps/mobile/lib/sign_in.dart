@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'app_state.dart';
 import 'models.dart';
+import 'report.dart';
 import 'ui.dart';
 
 /// The privacy text people agree to. The same version as on the website.
@@ -78,12 +79,14 @@ class _SignInPageState extends State<SignInPage> with Saving {
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 18, children: [
-                if (asking)
+                if (asking) ...[
+                  OutlinedButton(onPressed: () => open<void>(context, const ReportPage()), child: Text(context.t('report_problem'))),
+                  Text(context.t('report_open'), style: small),
                   Labelled(
                     label: context.t('mobile'), hint: samples.isEmpty ? context.t('mobile_hint') : null,
                     child: _digits(phone, context.t('mobile'), hint: '05x xxx xxxx', autofill: AutofillHints.telephoneNumber, onDone: _send),
-                  )
-                else ...[
+                  ),
+                ] else ...[
                   Text(context.t('code_title'), style: Theme.of(context).textTheme.headlineSmall),
                   Text('${context.t(samples.isEmpty ? 'code_sent' : 'code_for')} ${ltr(sentTo!)}'),
                   Labelled(
