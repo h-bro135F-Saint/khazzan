@@ -25,6 +25,9 @@ export type Request = {
   id: string; request_number: string; kind: 'cleaning' | 'problem'; status: 'new' | 'confirmed' | 'done' | 'cancelled'
   property_id: string; property_name: string; preferred_on: string | null; time_of_day: TimeOfDay | null
   disinfection: boolean; problem: TankProblem | null; note: string | null; created_at: string
+  contact_name: string | null; contact_phone: string | null; address: string | null
+  /** Ids, in order. */
+  photos: string[]
   tanks: { id: string; name: string; type: TankType }[]
 }
 type Session = { access_token: string; expires_in: number }
@@ -74,13 +77,22 @@ export function resume(): Promise<boolean> {
   return refreshing
 }
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export const call = async <T>(method: string, path: string, body?: unknown) => read<T>(await signedIn(method, path, body))
+
+/** A photo as an address the page can show. Release it with URL.revokeObjectURL. */
+export async function loadPhoto(path: string): Promise<string> {
+  const r = await signedIn('GET', path)
+  if (!r.ok) await read(r)
+  return URL.createObjectURL(await r.blob())
+}
+
+async function signedIn(method: string, path: string, body?: unknown): Promise<Response> {
   let r = await send(method, path, body)
   if (r.status === 401) {
     if (await resume()) r = await send(method, path, body)
     if (r.status === 401) { token = null; onSignedOut() }
   }
-  return read<T>(r)
+  return r
 }
 
 /** The team's page. Its session is a cookie of its own, apart from any customer's. */

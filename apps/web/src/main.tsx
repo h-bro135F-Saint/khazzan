@@ -73,7 +73,7 @@ function App() {
             <Route path="/properties/:id/edit" element={<PropertyForm />} />
             <Route path="/properties/:id/tanks/new" element={<TankForm />} />
             <Route path="/requests" element={<RequestsPage />} />
-            <Route path="/requests/new" element={<RequestForm />} />
+            <Route path="/requests/new" element={<RequestForm me={me} />} />
             <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/tanks/:id" element={<TankPage />} />
             <Route path="/tanks/:tankId/edit" element={<TankForm />} />

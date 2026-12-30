@@ -28,6 +28,7 @@ _DB_CODES = {
     "KZ004": (422, "date_not_available"),
     "KZ005": (409, "already_requested"),
     "KZ006": (409, "open_request"),
+    "KZ007": (409, "too_many_photos"),
     "42501": (403, "not_allowed"),
     "23505": (409, "already_exists"),
 }

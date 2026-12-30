@@ -19,7 +19,7 @@ from . import db
 from .auth import Caller, _ip
 from .config import settings
 from .errors import ApiError
-from .routes import Body, Limit, Offset
+from .routes import Body, Limit, Offset, photo_response
 
 
 def _private(response: Response) -> None:
@@ -155,7 +155,8 @@ def list_requests(me: Member, view: Literal["new", "confirmed", "closed"] = "new
 def get_request(id: UUID, me: Member) -> dict:
     row = me.conn.execute(
         """select r.id, r.request_number, r.kind, r.status, r.problem, r.preferred_on, r.time_of_day,
-             r.disinfection, r.note, r.created_at, r.updated_at,
+             r.disinfection, r.note, r.contact_name, r.contact_phone, r.address, r.created_at, r.updated_at,
+             array(select f.id from khazzan.request_photos f where f.request_id = r.id order by f.position) as photos,
              jsonb_build_object('name', u.name, 'phone', u.phone, 'language', u.language) as customer,
              jsonb_build_object('name', p.name, 'type', p.type, 'district', p.district, 'latitude', p.latitude,
                'longitude', p.longitude, 'access_notes', p.access_notes) as property,
@@ -171,6 +172,11 @@ def get_request(id: UUID, me: Member) -> dict:
     if not row:
         raise ApiError(404, "not_found")
     return row
+
+
+@router.get("/requests/{id}/photos/{photo}", response_class=Response)
+def get_photo(id: UUID, photo: UUID, me: Member) -> Response:
+    return photo_response(me, id, photo)
 
 
 class Move(Body):

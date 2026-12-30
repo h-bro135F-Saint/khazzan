@@ -172,13 +172,16 @@ function TeamRequest() {
     }
   }
   const { customer, property } = r
+  // The person named in the report comes first. The account's own details are the fallback.
+  const contact = { name: r.contact_name ?? customer.name, phone: r.contact_phone ?? customer.phone }
   return (
     <Page title={t(requestTitle(r))} back={`/team?view=${viewOf(r.status)}`}>
       <p className="list-row"><bdi dir="ltr">{r.request_number}</bdi><span className={'status ' + r.status}>{t(`status_${r.status}`)}</span></p>
       <Problem error={step.error} />
       <section className="notice">
-        <h2>{customer.name ?? t('customer')}</h2>
-        <a className="primary" href={`tel:${customer.phone}`}>{t('call')} <bdi dir="ltr">{customer.phone}</bdi></a>
+        <h2>{contact.name ?? t('customer')}</h2>
+        <a className="primary" href={`tel:${contact.phone}`}>{t('call')} <bdi dir="ltr">{contact.phone}</bdi></a>
+        {contact.phone !== customer.phone && <p>{t('customer')}: <bdi>{customer.name}</bdi> <a href={`tel:${customer.phone}`}><bdi dir="ltr">{customer.phone}</bdi></a></p>}
         <p>{t('speaks')} {t(customer.language === 'ar' ? 'arabic' : 'english')}</p>
       </section>
       <dl className="facts">
@@ -187,9 +190,17 @@ function TeamRequest() {
         <div><dt>{t('sent')}</dt><dd>{formatTime(lang, r.created_at)}</dd></div>
       </dl>
       {r.note && <div><h2>{t('note')}</h2><p className="written">{r.note}</p></div>}
+      {r.photos.length > 0 && <section className="group">
+        <h2>{t('step_photos')}</h2>
+        <ul className="photos">{r.photos.map((p, i) => {
+          const src = `/api/v1/team/requests/${r.id}/photos/${p}`
+          return <li key={p}><a href={src} target="_blank" rel="noreferrer"><img src={src} alt={`${t('photo')} ${i + 1}`} /></a></li>
+        })}</ul>
+      </section>}
       <section>
         <h2>{t('property')}</h2>
         <p><Parts of={[property.name, t(property.type), property.district]} /></p>
+        {r.address && <p className="written">{t('address')}: <bdi>{r.address}</bdi></p>}
         {property.access_notes && <p className="written">{t('access_notes')}: <bdi>{property.access_notes}</bdi></p>}
         <a className="text-link" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${property.latitude},${property.longitude}`}>{t('open_map')}</a>
       </section>

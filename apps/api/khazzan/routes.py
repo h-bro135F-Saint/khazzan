@@ -2,11 +2,11 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from psycopg import sql
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, Base64Bytes, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from .auth import Me
+from .auth import Caller, Me, saudi_mobile
 from .errors import ApiError
 
 router = APIRouter()
@@ -329,6 +329,15 @@ def archive_tank(id: UUID, me: Me) -> None:
 
 # -------------------------------------------------------------- requests
 
+def _small_jpeg(image: bytes) -> bytes:
+    if len(image) > 700_000 or not image.startswith(b"\xff\xd8\xff"):
+        raise ValueError("a photo must be a JPEG of at most 700 kB")
+    return image
+
+
+Photo = Annotated[Base64Bytes, AfterValidator(_small_jpeg)]
+
+
 class RequestIn(Body):
     """Asks for a cleaning, or reports a problem with one tank."""
 
@@ -340,6 +349,11 @@ class RequestIn(Body):
     disinfection: bool = False
     problem: Literal["leak", "dirty", "smell", "cover", "other"] | None = None
     note: text(500) | None = None
+    # Who to contact about this request, when it isn't the account's own name and number.
+    contact_name: text(100) | None = None
+    contact_phone: text(30) | None = None
+    address: text(200) | None = None
+    photos: Annotated[list[Photo], Field(max_length=3)] = []
 
     @model_validator(mode="after")
     def fits_kind(self):
@@ -355,9 +369,10 @@ class RequestIn(Body):
 
 _REQUEST = """
   select r.id, r.request_number, r.kind, r.status, r.property_id, p.name as property_name, r.preferred_on,
-    r.time_of_day, r.disinfection, r.problem, r.note, r.created_at,
+    r.time_of_day, r.disinfection, r.problem, r.note, r.contact_name, r.contact_phone, r.address, r.created_at,
     (select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'type', t.type) order by t.created_at, t.id)
-     from khazzan.service_request_tanks k join khazzan.tanks t on t.id = k.tank_id where k.request_id = r.id) as tanks
+     from khazzan.service_request_tanks k join khazzan.tanks t on t.id = k.tank_id where k.request_id = r.id) as tanks,
+    array(select f.id from khazzan.request_photos f where f.request_id = r.id order by f.position) as photos
   from khazzan.service_requests r join khazzan.properties p on p.id = r.property_id
   where r.user_id = auth.uid()"""
 
@@ -386,11 +401,31 @@ def add_request(body: RequestIn, me: Me) -> dict:
     for tank_id in tank_ids:
         if get_tank(tank_id, me)["property_id"] != body.property_id:
             raise ApiError(404, "not_found")
-    row = _insert(me, "service_requests", {"user_id": me.id, **body.model_dump(exclude={"tank_ids"})})
+    values = body.model_dump(exclude={"tank_ids", "photos"})
+    if body.contact_phone:
+        values["contact_phone"] = saudi_mobile(body.contact_phone)
+    row = _insert(me, "service_requests", {"user_id": me.id, **values})
     for tank_id in tank_ids:
         me.conn.execute(
             "insert into khazzan.service_request_tanks (request_id, tank_id) values (%s, %s)", (row["id"], tank_id))
+    for position, image in enumerate(body.photos, 1):
+        me.conn.execute("insert into khazzan.request_photos (request_id, position, image) values (%s, %s, %s)",
+                        (row["id"], position, image))
     return get_request(row["id"], me)
+
+
+def photo_response(me: Caller, id: UUID, photo: UUID) -> Response:
+    row = me.conn.execute(
+        "select image from khazzan.request_photos where id = %s and request_id = %s", (photo, id)).fetchone()
+    if not row:
+        raise ApiError(404, "not_found")
+    return Response(row["image"], media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/requests/{id}/photos/{photo}", tags=["Requests"], response_class=Response)
+def get_photo(id: UUID, photo: UUID, me: Me) -> Response:
+    return photo_response(me, id, photo)
 
 
 @router.post("/requests/{id}/cancel", tags=["Requests"])
