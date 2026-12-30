@@ -2,12 +2,20 @@ import { expect, test } from 'vitest'
 import { formatDate, tankCount, texts } from '../src/i18n'
 import { isPostalCode, parseLocation } from '../src/location'
 import { saudiMobile } from '../src/phone'
+import { words } from '../src/site/words'
 
 test('no text is empty and Arabic is really Arabic', () => {
   for (const [k, v] of Object.entries(texts.ar)) {
     expect(v.trim(), k).not.toBe('')
     if (k !== 'other_lang') expect(v, k).toMatch(/[\u0600-\u06ff]/)
   }
+})
+test('the company pages say the same things in both languages', () => {
+  const flat = (o: object): string[] => Object.values(o).flatMap((v) => (typeof v === 'string' ? [v] : flat(v)))
+  const shape = (o: unknown): unknown => (typeof o === 'object' && o ? Object.entries(o).map(([k, v]) => [k, shape(v)]) : 0)
+  expect(shape(words.ar)).toEqual(shape(words.en))
+  for (const v of flat(words.ar)) expect(v).toMatch(/[\u0600-\u06ff]/)
+  for (const v of flat(words.en)) expect(v.trim()).not.toBe('')
 })
 test('Arabic counts use the right form', () => {
   expect([0, 1, 2, 3, 11, 100].map((n) => tankCount('ar', n)))

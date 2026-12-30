@@ -103,6 +103,16 @@ Then delete the Khazzan project in Vercel.
 - Photos sit in the database, at most 3 per report, 60 per customer and 200 from people not signed in. Move them to file storage before
   real use, and decide how long to keep them.
 
+## The company's website
+
+The front page and `/services`, `/how-we-work`, `/about`, `/contact` and `/privacy` are open to everyone and
+work even when the API is down. Signed-in customers get their tanks at `/` instead; `/sign-in` is the sign-in
+page. The words are in `apps/web/src/site/words.ts`. The phone, WhatsApp, email, address and commercial
+registration are in `apps/web/src/site/company.ts`: a line left `null` shows as "Coming soon".
+
+Before launch, remove `noindex` from `apps/web/index.html`, the test banner, and the first question on the
+contact page, and replace the draft on `/privacy`.
+
 ## Requests
 
 Anyone can report a problem at `/report`, without signing in: tank type, size and mobile number, then

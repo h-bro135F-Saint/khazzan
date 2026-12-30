@@ -26,7 +26,7 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
     <div className="sign-in">
       <div className="sky">
         <button type="button" className="lang" lang={lang === 'ar' ? 'en' : 'ar'} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>{t('other_lang')}</button>
-        <div><p className="wordmark">{t('brand')}</p><p className="tagline">{t('tagline')}</p></div>
+        <div><Link to="/" className="wordmark">{t('brand')}</Link><p className="tagline">{t('tagline')}</p></div>
         <TankPicture type="rooftop" />
       </div>
       <main>
