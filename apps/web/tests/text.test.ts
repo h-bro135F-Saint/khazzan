@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { formatDate, tankCount, texts } from '../src/i18n'
-import { parseLocation } from '../src/location'
+import { isPostalCode, parseLocation } from '../src/location'
 
 test('no text is empty and Arabic is really Arabic', () => {
   for (const [k, v] of Object.entries(texts.ar)) {
@@ -24,3 +24,7 @@ test.each([
 ])('reads %s', (s) => expect(parseLocation(s)).toEqual({ latitude: 26.43, longitude: 50.1 }))
 test.each(['', 'Dammam', '95, 50', 'https://maps.app.goo.gl/abc', '26.43'])('refuses %s', (s) =>
   expect(parseLocation(s)).toBeNull())
+test('knows a postal code from a location', () => {
+  expect(['34714', '٣٤٧١٤', ' 34714-1234 '].map(isPostalCode)).toEqual([true, true, true])
+  expect(['26.43, 50.10', '3471', 'Dammam', ''].map(isPostalCode)).toEqual([false, false, false, false])
+})

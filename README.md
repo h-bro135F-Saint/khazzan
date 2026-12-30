@@ -86,7 +86,9 @@ Then delete the Khazzan project in Vercel.
 - An SMS sender approved for Saudi numbers.
 - Supabase limits sign-ins by network address, and the API makes them all look like one.
   Raise those limits, or forward the customer's address, before opening sign-up.
-- A map to drop a pin on. Today a customer shares their location or pastes a map link.
+- A paid map service. The property map uses OpenStreetMap's free public tiles, which come with no
+  guarantee and may be withdrawn from commercial services. A customer's browser asks that service for
+  the map area on screen, so name it in the privacy notice too.
 
 ## Not built yet
 
