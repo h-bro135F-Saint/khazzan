@@ -9,6 +9,7 @@ the privacy notice are settled (see "Before real customers").
 | `supabase/` | Database tables, access rules and local sample data |
 | `apps/api/` | FastAPI service, every path under `/api/v1` |
 | `apps/web/` | React + TypeScript web app for customers, made for phones |
+| `apps/mobile/` | Flutter phone app for customers (Android). See its own README |
 
 ## Run it on your computer
 
