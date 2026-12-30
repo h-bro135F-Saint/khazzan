@@ -180,9 +180,15 @@ class Api {
   Future<List<ServiceRequest>> requests({int limit = 100}) => _items('/requests?limit=$limit', ServiceRequest.new);
   Future<ServiceRequest> request(String id) => _one('GET', '/requests/$id', ServiceRequest.new);
 
+  Future<ServiceRequest> sendRequest(Map<String, Object?> body) => _one('POST', '/requests', ServiceRequest.new, body);
+
+  /// Open to everyone. Someone signed in also gets the report in their own list, so only they get an id.
   /// Photos can take a while on a slow connection, so this waits longer.
-  Future<ServiceRequest> sendRequest(Map<String, Object?> body) async =>
-      ServiceRequest(await call('POST', '/requests', body, const Duration(seconds: 90)) as Map<String, dynamic>);
+  Future<({String number, String? id})> sendReport(Map<String, Object?> body) async {
+    const wait = Duration(seconds: 90);
+    final sent = (_access == null ? _read(await _send('POST', '/reports', body, wait)) : await call('POST', '/reports', body, wait)) as Map;
+    return (number: sent['request_number'] as String, id: sent['id'] as String?);
+  }
 
   /// A photo already sent. Only the customer who sent it can read it.
   Future<Uint8List> photo(String request, String id) async {
@@ -190,6 +196,7 @@ class Api {
     if (r.statusCode != 200) _read(r);
     return r.bodyBytes;
   }
+
   Future<ServiceRequest> cancelRequest(String id) => _one('POST', '/requests/$id/cancel', ServiceRequest.new);
 }
 

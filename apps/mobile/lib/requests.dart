@@ -15,8 +15,8 @@ class RequestActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(spacing: 10, children: [
-        FilledButton(onPressed: () => open<void>(context, RequestForm(cleaning: true, tankId: tankId)), child: Text(context.t('ask_cleaning'))),
-        OutlinedButton(onPressed: () => open<void>(context, RequestForm(cleaning: false, tankId: tankId)), child: Text(context.t('report_problem'))),
+        FilledButton(onPressed: () => open<void>(context, CleaningPage(tankId: tankId)), child: Text(context.t('ask_cleaning'))),
+        OutlinedButton(onPressed: () => open<void>(context, ReportPage(tankId: tankId)), child: Text(context.t('report_problem'))),
       ]);
 }
 
@@ -29,7 +29,7 @@ class RequestRow extends StatelessWidget {
     final confirmed = r.status == 'confirmed';
     return LinkRow(
       title: context.t(r.title), onTap: () => open<void>(context, RequestPage(r.id)),
-      lines: [Text(context.join(r.tankNames)), if (r.preferredOn != null) Text(context.day(r.preferredOn!), style: soft)],
+      lines: [Text(context.join(_tanksOf(context, r))), if (r.preferredOn != null) Text(context.day(r.preferredOn!), style: soft)],
       trailing: Container(
         padding: EdgeInsets.symmetric(horizontal: r.isOpen ? 10 : 0, vertical: 3),
         decoration: BoxDecoration(color: confirmed ? water : r.isOpen ? wash : null, borderRadius: BorderRadius.circular(99)),
@@ -41,6 +41,10 @@ class RequestRow extends StatelessWidget {
     );
   }
 }
+
+/// The saved tanks, or the type of tank when the report was sent without one.
+List<String> _tanksOf(BuildContext context, ServiceRequest r) =>
+    r.tankNames.isEmpty && r.tankType != null ? [context.t('tank_${r.tankType}')] : r.tankNames;
 
 class RequestsPage extends StatelessWidget {
   const RequestsPage({super.key});
@@ -71,8 +75,8 @@ class RequestPage extends StatelessWidget {
         Panel(children: [Heading(context.t('status_${r.status}')), Text(context.t('status_${r.status}_hint'))]),
         Facts([
           (context.t('request_number'), ltr(r.number)),
-          (context.t('property'), r.propertyName),
-          (context.t('tanks'), r.tankNames.join('\n')),
+          (context.t(r.hasProperty ? 'property' : 'district'), r.propertyName),
+          (context.t('tanks'), _tanksOf(context, r).join('\n')),
           if (r.preferredOn != null) (context.t('preferred_time'), '${context.day(r.preferredOn!)}\n${context.t(r.timeOfDay!)}'),
           if (r.isCleaning) (context.t('disinfection'), context.t(r.disinfection ? 'yes' : 'no')),
           if (r.contactPhone != null)
@@ -91,9 +95,8 @@ class RequestPage extends StatelessWidget {
   }
 }
 
-class RequestForm extends StatelessWidget {
-  const RequestForm({super.key, required this.cleaning, this.tankId});
-  final bool cleaning;
+class CleaningPage extends StatelessWidget {
+  const CleaningPage({super.key, this.tankId});
   final String? tankId;
 
   @override
@@ -104,9 +107,9 @@ class RequestForm extends StatelessWidget {
       builder: (context, data, _) {
         final (properties, tanks) = data;
         final places = [for (final p in properties) if (tanks.any((k) => k.propertyId == p.id)) p];
-        if (places.isNotEmpty) return cleaning ? _CleaningForm(places, tanks, tankId) : ReportSteps(places, tanks, tankId);
+        if (places.isNotEmpty) return _CleaningForm(places, tanks, tankId);
         final none = properties.isEmpty;
-        return PageShell(title: context.t(cleaning ? 'ask_cleaning' : 'report_problem'), children: [
+        return PageShell(title: context.t('ask_cleaning'), children: [
           Text(context.t('need_tank_first')),
           FilledButton(
             onPressed: () => openInstead(context, none ? const PropertyForm() : TankForm(propertyId: properties.first.id)),

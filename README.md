@@ -109,7 +109,7 @@ Anyone can report a problem at `/report`, without signing in: tank type, size an
 personal details, the problem, and up to 3 photos. The browser makes each photo smaller first, which also
 removes the location saved in it. `POST /reports` accepts 10 reports an hour from one network address, and
 300 a day in all from people who are not signed in. Signed-in customers find the report in their own list.
-Problem reports through `POST /requests` still work, for the phone app.
+Problem reports through `POST /requests` still work, for older versions of the phone app.
 
 A request is not a booking: no price, company or arrival window is attached. Nobody is told when one
 arrives, so the team has to look.

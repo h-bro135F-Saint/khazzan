@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:khazzan/api.dart';
 import 'package:khazzan/app_state.dart';
 import 'package:khazzan/main.dart';
-import 'package:khazzan/models.dart';
 import 'package:khazzan/report.dart';
 import 'package:khazzan/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +36,31 @@ void main() {
     await t.tap(find.text(text).last);
     await t.pumpAndSettle();
   }
+
+  /// Picks from the drop-down list under [label].
+  Future<void> pick(WidgetTester t, String label, String option) async {
+    final field = find.descendant(
+      of: find.byWidgetPredicate((w) => w is PickList && w.label == label), matching: find.byType(DropdownButtonFormField<String?>));
+    await t.ensureVisible(field);
+    await t.pumpAndSettle();
+    await t.tap(field);
+    await t.pumpAndSettle();
+    if (find.text(option).evaluate().isEmpty) {
+      await t.drag(find.byType(Scrollable).last, const Offset(0, -400)); // A long list scrolls.
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text(option).last);
+    await t.pumpAndSettle();
+  }
+
+  Finder box(String label) =>
+      find.descendant(of: find.byWidgetPredicate((w) => w is TextInput && w.label == label), matching: find.byType(EditableText));
+  Future<void> type(WidgetTester t, String label, String text) async {
+    await t.enterText(box(label), text);
+    await t.pumpAndSettle();
+  }
+
+  bool ready(WidgetTester t, String text) => t.widget<FilledButton>(find.widgetWithText(FilledButton, text)).onPressed != null;
 
   testWidgets('a new customer signs in and agrees', (t) async {
     final (server, store) = await start(t, token: null, prepare: (s) => s.me = {...s.me, 'name': null, 'consents': {}});
@@ -85,58 +109,79 @@ void main() {
     expect(find.text('Cancelled'), findsOneWidget);
   });
 
-  testWidgets('reports a problem in four steps, and shows why it was refused', (t) async {
-    final (server, _) = await start(t, prepare: (s) => s.addHome());
+  testWidgets('anyone reports a problem without signing in', (t) async {
+    final (server, _) = await start(t, token: null);
     await tap(t, 'Report a problem');
-    await tap(t, 'Continue');
-    final fields = find.byType(EditableText);
-    expect(t.widget<EditableText>(fields.at(0)).controller.text, 'Sara');
-    expect(t.widget<EditableText>(fields.at(1)).controller.text, '0500000001');
-    await t.enterText(fields.at(1), '123');
-    await tap(t, 'Continue');
+    expect(ready(t, 'Confirm'), false);
+    await pick(t, 'Tank type', 'Ground tank');
+    await pick(t, 'Tank size', 'Medium (Up to 15,000 litres)');
+    await type(t, 'Mobile number', '123');
+    await tap(t, 'Confirm');
     expect(find.textContaining('Enter a Saudi mobile number'), findsOneWidget);
-    await t.enterText(fields.at(1), '٠٥٠ ٠٠٠ ٠٠٠٢');
-    await t.enterText(fields.at(2), 'Second gate');
-    await tap(t, 'Continue');
-    await tap(t, 'Something else');
-    await tap(t, 'Continue');
-    expect(find.text('Fill this in.'), findsOneWidget);
-    await t.enterText(fields, 'Drips');
-    await tap(t, 'Continue');
-    expect(find.text('Check your report'), findsOneWidget);
+    await type(t, 'Mobile number', '٠٥٠ ٠٠٠ ٠٠٠٢');
+    await tap(t, 'Confirm');
+    await type(t, 'First name', 'Sara');
+    await type(t, 'Last name', 'Ali');
+    await pick(t, 'City', 'Khobar');
+    await type(t, 'District', 'Corniche');
+    expect(ready(t, 'Confirm'), false);
+    await type(t, 'Address', 'Second gate');
+    await type(t, 'Email', 'nope');
+    await tap(t, 'Confirm');
+    expect(find.text('Check this email address.'), findsOneWidget);
+    await type(t, 'Email', '');
+    await tap(t, 'Confirm');
+    await pick(t, 'What’s wrong?', 'Leak');
+    await type(t, 'Describe the problem', 'Drips');
+    await tap(t, 'Confirm');
+    expect(find.text('Take a photo'), findsOneWidget);
     // The phone's back button goes one step back and keeps the answers.
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
-    expect(t.widget<EditableText>(fields).controller.text, 'Drips');
-    await tap(t, 'Continue');
-    server.failWith = 'already_requested';
+    expect(t.widget<EditableText>(box('Describe the problem')).controller.text, 'Drips');
+    expect(find.text('Leak'), findsOneWidget);
+    await tap(t, 'Confirm');
+    server.failWith = 'too_many_attempts';
     await tap(t, 'Send report');
-    expect(find.text('You already have an open request for this tank.'), findsOneWidget);
+    expect(find.textContaining('Too many tries'), findsOneWidget);
     server.failWith = null;
     await tap(t, 'Send report');
+    expect(server.sent.last.$1, 'open report');
     expect(server.sent.last.$2, {
-      'kind': 'problem', 'property_id': 'p1', 'tank_ids': ['t1'], 'note': 'Drips', 'problem': 'other',
-      'contact_name': 'Sara', 'contact_phone': '0500000002', 'address': 'Second gate', 'photos': [],
+      'tank_type': 'ground', 'size_band': 'medium', 'contact_phone': '0500000002', 'first_name': 'Sara', 'last_name': 'Ali',
+      'contact_email': null, 'city': 'khobar', 'district': 'Corniche', 'address': 'Second gate', 'material': 'unknown', 'requester': null,
+      'problem': 'leak', 'note': 'Drips', 'photos': [], 'privacy_version': 'draft-1', 'tank_id': null,
     });
-    expect(find.text('Second gate'), findsOneWidget);
+    expect(find.textContaining('KR-1001'), findsOneWidget);
+    await tap(t, 'Back to home page');
+    expect(find.text('Send code'), findsOneWidget);
   });
 
-  testWidgets('adds photos, removes one, and shows the sent one', (t) async {
+  testWidgets('a signed-in customer reports with photos, and finds the report in the list', (t) async {
     final (server, _) = await start(t, prepare: (s) => s.addHome());
     final jpg = img.encodeJpg(img.Image(width: 40, height: 30));
     final rooms = <int>[];
     open<void>(
       t.element(find.text('Report a problem')),
-      ReportSteps([for (final p in server.properties) Property(p)], [for (final k in server.tanks) Tank(k)], null, pick: ({required camera, required room}) async {
+      ReportPage(pick: ({required camera, required room}) async {
         rooms.add(room);
         return [XFile.fromData(jpg), if (!camera) XFile.fromData(utf8.encode('not a photo'))];
       }),
     ).ignore();
     await t.pumpAndSettle();
-    await tap(t, 'Continue');
-    await tap(t, 'Continue');
-    await tap(t, 'Leak');
-    await tap(t, 'Continue');
+    expect(t.widget<EditableText>(box('Mobile number')).controller.text, '0500000001');
+    await pick(t, 'Tank type', 'Roof tank');
+    await pick(t, 'Tank size', 'Small (Up to 2,500 litres)');
+    await tap(t, 'Confirm');
+    expect(t.widget<EditableText>(box('First name')).controller.text, 'Sara');
+    await type(t, 'Last name', 'Ali');
+    await pick(t, 'City', 'Another city');
+    await type(t, 'District', 'Corniche');
+    await type(t, 'Address', 'Second gate');
+    await tap(t, 'Confirm');
+    await pick(t, 'What’s wrong?', 'Leak');
+    await type(t, 'Describe the problem', 'Drips');
+    await tap(t, 'Confirm');
     Future<void> add(String text, int count) async {
       await t.ensureVisible(find.text(text));
       await t.pumpAndSettle();
@@ -157,9 +202,27 @@ void main() {
     expect(rooms, [3, 2]);
     await tap(t, 'Remove');
     await tap(t, 'Send report');
+    expect(server.sent.last.$1, 'POST /reports');
     expect(((server.sent.last.$2! as Map)['photos'] as List).length, 1);
+    await tap(t, 'See the report');
     expect(find.text('Photos'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Roof tank'), findsOneWidget);
+    expect(find.text('District'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('Leak'), findsOneWidget);
+    expect(find.text('Roof tank'), findsOneWidget);
+  });
+
+  testWidgets('a report from a saved tank starts filled in', (t) async {
+    final (server, _) = await start(t, prepare: (s) => s.addHome());
+    open<void>(t.element(find.text('Report a problem')), const ReportPage(tankId: 't1')).ignore();
+    await t.pumpAndSettle();
+    expect(ready(t, 'Confirm'), true);
+    await tap(t, 'Confirm');
+    expect(t.widget<EditableText>(box('District')).controller.text, 'Corniche');
+    expect(server.sent, isEmpty);
   });
 
   testWidgets('signing out closes every screen', (t) async {
@@ -179,16 +242,21 @@ void main() {
       await t.tap(find.byType(BackButton));
       await t.pumpAndSettle();
       await tap(t, 'أبلغ عن مشكلة');
-      await tap(t, 'Tank 1');
-      await tap(t, 'متابعة');
-      await tap(t, 'متابعة');
-      await tap(t, 'تسرّب');
-      await tap(t, 'متابعة');
-      expect(find.text('راجع بلاغك'), findsOneWidget);
-      for (var i = 0; i < 4; i++) {
-        await t.tap(find.byType(BackButton));
-        await t.pumpAndSettle();
-      }
+      await pick(t, 'نوع الخزان', 'خزان أرضي');
+      await pick(t, 'حجم الخزان', 'كبير (أكثر من 15,000 لتر)');
+      await tap(t, 'تأكيد');
+      await type(t, 'اسم العائلة', 'علي');
+      await pick(t, 'المدينة', 'الخبر');
+      await type(t, 'الحي', 'الكورنيش');
+      await type(t, 'العنوان', 'البوابة الثانية');
+      await tap(t, 'تأكيد');
+      await pick(t, 'ما المشكلة؟', 'تسرّب');
+      await type(t, 'صف المشكلة', 'الماء يقطر');
+      await tap(t, 'تأكيد');
+      await tap(t, 'أرسل البلاغ');
+      expect(find.text('وصلنا بلاغك'), findsOneWidget);
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
       await tap(t, 'إضافة عقار');
       expect(find.text('الموقع'), findsOneWidget);
     });

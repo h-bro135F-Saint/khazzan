@@ -55,6 +55,9 @@ extension type ServiceRequest(Map<String, dynamic> _j) {
   bool get isCleaning => _j['kind'] == 'cleaning';
   String get status => _j['status'] as String;
   bool get isOpen => status == 'new' || status == 'confirmed';
+  /// Reports sent without a saved tank have no property and no tanks. They say the district and the tank type instead.
+  bool get hasProperty => _j['property_id'] != null;
+  String? get tankType => _j['tank_type'] as String?;
   String get propertyName => _j['property_name'] as String;
   String? get preferredOn => _j['preferred_on'] as String?;
   String? get timeOfDay => _j['time_of_day'] as String?;

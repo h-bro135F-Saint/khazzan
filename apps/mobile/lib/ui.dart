@@ -218,10 +218,13 @@ class Heading extends StatelessWidget {
 
 /// A label above its field, with an optional hint below.
 class Labelled extends StatelessWidget {
-  const Labelled({super.key, required this.label, required this.child, this.hint, this.optional = false});
+  const Labelled({super.key, required this.label, required this.child, this.hint, this.optional = false, this.required = false});
   final String label;
   final String? hint;
   final bool optional;
+
+  /// Shows a star after the label.
+  final bool required;
   final Widget child;
 
   @override
@@ -233,6 +236,7 @@ class Labelled extends StatelessWidget {
           ExcludeSemantics(
             child: Text.rich(TextSpan(text: label, style: strong, children: [
               if (optional) TextSpan(text: ' (${context.t('optional')})', style: soft.copyWith(fontWeight: FontWeight.w400)),
+              if (required) const TextSpan(text: ' *', style: TextStyle(color: alert)),
             ])),
           ),
           child,
@@ -244,11 +248,14 @@ class Labelled extends StatelessWidget {
 class TextInput extends StatelessWidget {
   const TextInput({
     super.key, required this.label, required this.controller, this.hint, this.optional = false, this.max = 200,
-    this.lines = 1, this.keyboard, this.check, this.onChanged, this.autofill, this.leftToRight = false,
+    this.lines = 1, this.keyboard, this.check, this.onChanged, this.autofill, this.leftToRight = false, this.required = false,
+    this.placeholder,
   });
 
   /// For numbers, which read left to right in Arabic too.
   final bool leftToRight;
+  final bool required;
+  final String? placeholder;
   final String label;
   final TextEditingController controller;
   final String? hint;
@@ -262,14 +269,14 @@ class TextInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Labelled(
-        label: label, hint: hint, optional: optional,
+        label: label, hint: hint, optional: optional, required: required,
         child: Semantics(
           label: label,
           child: TextFormField(
             controller: controller, maxLength: max, minLines: lines, maxLines: lines == 1 ? 1 : 6,
             keyboardType: keyboard, onChanged: onChanged, autofillHints: autofill,
             textDirection: leftToRight ? TextDirection.ltr : null,
-            decoration: const InputDecoration(counterText: ''),
+            decoration: InputDecoration(counterText: '', hintText: placeholder, hintTextDirection: leftToRight ? TextDirection.ltr : null),
             validator: (v) {
               final text = (v ?? '').trim();
               if (text.isEmpty) return optional ? null : context.t('fill');
@@ -278,6 +285,38 @@ class TextInput extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Pick one from a drop-down list.
+class PickList extends StatelessWidget {
+  const PickList({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.optional = false});
+  final String label;
+  final String? value;
+
+  /// Each value with its name.
+  final Map<String, String> options;
+  final ValueChanged<String?> onChanged;
+  final bool optional;
+
+  @override
+  Widget build(BuildContext context) {
+    final none = Text(context.t('choose'), style: soft);
+    return Labelled(
+      label: label, optional: optional, required: !optional,
+      child: Semantics(
+        label: label,
+        child: DropdownButtonFormField<String?>(
+          initialValue: value, isExpanded: true, isDense: false, itemHeight: null, borderRadius: BorderRadius.circular(12), hint: none, onChanged: onChanged,
+          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14)), // The items bring their own height.
+          items: [
+            if (optional) DropdownMenuItem(value: null, child: none),
+            for (final MapEntry(:key, :value) in options.entries)
+              DropdownMenuItem(value: key, child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(value))),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 typedef Choice<T> = ({T value, String label, String? note});
@@ -298,7 +337,7 @@ class Choices<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FormField<void>(
-        validator: (_) => chosen.isEmpty ? missing ?? context.t('choose') : null,
+        validator: (_) => chosen.isEmpty ? missing ?? context.t('choose_first') : null,
         builder: (field) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
@@ -370,7 +409,7 @@ class DayField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FormField<void>(
-        validator: (_) => value == null && !optional ? context.t('choose') : null,
+        validator: (_) => value == null && !optional ? context.t('choose_first') : null,
         builder: (field) => Labelled(
           label: label, hint: hint, optional: optional,
           child: Semantics(
@@ -455,18 +494,17 @@ class _ConfirmButtonState extends State<ConfirmButton> with Saving {
   }
 }
 
-/// Label and value pairs, in two columns unless told otherwise.
+/// Label and value pairs in two columns.
 class Facts extends StatelessWidget {
-  const Facts(this.items, {super.key, this.columns = 2});
+  const Facts(this.items, {super.key});
   final List<(String, String)> items;
-  final int columns;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) => Wrap(spacing: 14, runSpacing: 14, children: [
           for (final (label, value) in items)
             SizedBox(
-              width: (box.maxWidth - 14 * (columns - 1)) / columns,
+              width: (box.maxWidth - 14) / 2,
               child: MergeSemantics(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(label, style: const TextStyle(color: quiet, fontSize: 13)),
@@ -497,7 +535,7 @@ class LinkRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 13),
           child: Row(spacing: 8, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Heading(title), ...lines])),
-            ?trailing,
+            if (trailing != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160), child: trailing), // Leaves room for the title in very large text.
             const Icon(Icons.chevron_right, color: edge),
           ]),
         ),
