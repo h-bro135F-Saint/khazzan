@@ -108,3 +108,11 @@ dt { font-size: .8125rem; color: var(--quiet); }
 .map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; color: var(--ink); }
 .pin svg { display: block; }
 summary { min-height: 44px; display: flex; align-items: center; color: var(--water); font-weight: 600; cursor: pointer; }
+
+.actions, .group { display: flex; flex-direction: column; gap: 10px; }
+.list-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.status { flex: none; padding: 2px 10px; border-radius: 99px; font-size: .8125rem; font-weight: 600; background: var(--wash); }
+.status.confirmed { background: var(--water); color: #fff; }
+.status.done, .status.cancelled { background: none; color: var(--quiet); padding-inline: 0; }
+.text-link { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+.written { white-space: pre-wrap; overflow-wrap: anywhere; }

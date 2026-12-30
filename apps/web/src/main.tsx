@@ -5,6 +5,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { ApiError, call, type Lang, type Me, resume, signOut, whenSignedOut } from './api'
 import { LangContext, useText } from './i18n'
 import { PropertyForm, PropertyList, PropertyPage } from './Properties'
+import { RequestForm, RequestPage, RequestsPage } from './Requests'
 import { SignIn, Welcome } from './SignIn'
 import './styles.css'
 import { TankForm, TankPage } from './Tanks'
@@ -68,6 +69,9 @@ function App() {
             <Route path="/properties/:id" element={<PropertyPage />} />
             <Route path="/properties/:id/edit" element={<PropertyForm />} />
             <Route path="/properties/:id/tanks/new" element={<TankForm />} />
+            <Route path="/requests" element={<RequestsPage />} />
+            <Route path="/requests/new" element={<RequestForm />} />
+            <Route path="/requests/:id" element={<RequestPage />} />
             <Route path="/tanks/:id" element={<TankPage />} />
             <Route path="/tanks/:tankId/edit" element={<TankForm />} />
             <Route path="*" element={<Navigate to="/" replace />} />

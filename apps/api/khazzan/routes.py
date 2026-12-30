@@ -325,3 +325,77 @@ def set_reminder(id: UUID, body: ReminderIn, me: Me) -> dict:
 def archive_tank(id: UUID, me: Me) -> None:
     get_tank(id, me)
     me.conn.execute("update khazzan.tanks set archived_at = now() where id = %s", (id,))
+
+
+# -------------------------------------------------------------- requests
+
+class RequestIn(Body):
+    """Asks for a cleaning, or reports a problem with one tank."""
+
+    kind: Literal["cleaning", "problem"]
+    property_id: UUID
+    tank_ids: Annotated[list[UUID], Field(min_length=1, max_length=20)]
+    preferred_on: date | None = None
+    time_of_day: Literal["morning", "afternoon", "evening"] | None = None
+    disinfection: bool = False
+    problem: Literal["leak", "dirty", "smell", "cover", "other"] | None = None
+    note: text(500) | None = None
+
+    @model_validator(mode="after")
+    def fits_kind(self):
+        if self.kind == "cleaning":
+            if self.preferred_on is None or self.time_of_day is None or self.problem:
+                raise ValueError("a cleaning needs a date and a time of day")
+        elif not self.problem or self.preferred_on or self.time_of_day or self.disinfection or len(self.tank_ids) != 1:
+            raise ValueError("a report needs one tank and a problem")
+        elif self.problem == "other" and not self.note:
+            raise ValueError("describe the problem")
+        return self
+
+
+_REQUEST = """
+  select r.id, r.request_number, r.kind, r.status, r.property_id, p.name as property_name, r.preferred_on,
+    r.time_of_day, r.disinfection, r.problem, r.note, r.created_at,
+    (select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'type', t.type) order by t.created_at, t.id)
+     from khazzan.service_request_tanks k join khazzan.tanks t on t.id = k.tank_id where k.request_id = r.id) as tanks
+  from khazzan.service_requests r join khazzan.properties p on p.id = r.property_id
+  where r.user_id = auth.uid()"""
+
+
+@router.get("/requests", tags=["Requests"])
+def list_requests(me: Me, limit: Limit = 50, offset: Offset = 0) -> dict:
+    return {"items": me.conn.execute(
+        _REQUEST + " order by r.status in ('new', 'confirmed') desc, r.created_at desc, r.id limit %s offset %s",
+        (limit, offset)).fetchall()}
+
+
+@router.get("/requests/{id}", tags=["Requests"])
+def get_request(id: UUID, me: Me) -> dict:
+    row = me.conn.execute(_REQUEST + " and r.id = %s", (id,)).fetchone()
+    if not row:
+        raise ApiError(404, "not_found")
+    return row
+
+
+@router.post("/requests", status_code=201, tags=["Requests"])
+def add_request(body: RequestIn, me: Me) -> dict:
+    _need_consent(me)
+    get_property(body.property_id, me)
+    # A fixed order, so two requests at once can't block each other.
+    tank_ids = sorted(set(body.tank_ids))
+    for tank_id in tank_ids:
+        if get_tank(tank_id, me)["property_id"] != body.property_id:
+            raise ApiError(404, "not_found")
+    row = _insert(me, "service_requests", {"user_id": me.id, **body.model_dump(exclude={"tank_ids"})})
+    for tank_id in tank_ids:
+        me.conn.execute(
+            "insert into khazzan.service_request_tanks (request_id, tank_id) values (%s, %s)", (row["id"], tank_id))
+    return get_request(row["id"], me)
+
+
+@router.post("/requests/{id}/cancel", tags=["Requests"])
+def cancel_request(id: UUID, me: Me) -> dict:
+    if get_request(id, me)["status"] not in ("new", "confirmed"):
+        raise ApiError(409, "request_closed")
+    _update(me, "service_requests", id, {"status": "cancelled"})
+    return get_request(id, me)

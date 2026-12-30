@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { type Band, call, type Material, type SizeBand, type Tank, type TankType } from './api'
 import { formatDate, formatNumber, today, useText } from './i18n'
 import { Due } from './Properties'
+import { Actions } from './Requests'
 import { Choices, Field, Loading, Page, Problem, Remove, TankPicture, useAction, useLoad } from './ui'
 
 const MATERIALS: Material[] = ['plastic', 'fiberglass', 'concrete', 'steel', 'other', 'unknown']
@@ -31,6 +32,7 @@ export function TankPage() {
             {k.reminder_source && <dd className="source">{t(`reminder_${k.reminder_source}`)}</dd>}</div>
         </dl>
       </div>
+      <Actions tank={k.id} />
       {editing ? (
         <form onSubmit={setReminder} className="notice">
           <Field label={t('next_cleaning')} optional>{(p) => <input {...p} type="date" min={today()} value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>

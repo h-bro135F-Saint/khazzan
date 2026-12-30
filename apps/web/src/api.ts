@@ -19,6 +19,14 @@ export type Tank = {
   reminder_on: string | null; reminder_source: 'default' | 'customer' | 'technician' | null
 }
 export type SizeBand = { type: TankType; band: Band; min_litres: number; max_litres: number | null }
+export type TimeOfDay = 'morning' | 'afternoon' | 'evening'
+export type TankProblem = 'leak' | 'dirty' | 'smell' | 'cover' | 'other'
+export type Request = {
+  id: string; request_number: string; kind: 'cleaning' | 'problem'; status: 'new' | 'confirmed' | 'done' | 'cancelled'
+  property_id: string; property_name: string; preferred_on: string | null; time_of_day: TimeOfDay | null
+  disinfection: boolean; problem: TankProblem | null; note: string | null; created_at: string
+  tanks: { id: string; name: string; type: TankType }[]
+}
 type Session = { access_token: string; expires_in: number }
 
 export class ApiError extends Error {
