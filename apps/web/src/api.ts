@@ -30,7 +30,7 @@ export type Request = {
   disinfection: boolean; problem: TankProblem | null; note: string | null; created_at: string
   contact_name: string | null; contact_phone: string | null; address: string | null
   contact_email: string | null; city: City | null; district: string | null; requester: Requester | null
-  tank_type: TankType | null; size_band: Band | null; material: Material | null
+  tank_type: TankType | null; size_band: Band | null; ground_size_band: Band | null; material: Material | null
   /** Ids, in order. */
   photos: string[]
   tanks: { id: string; name: string; type: TankType }[]

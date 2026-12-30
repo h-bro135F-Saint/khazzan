@@ -212,6 +212,8 @@ function TeamRequest() {
         <ul className="list">
           {!r.tanks.length && r.tank_type && <li className="team-tank"><span className="list-title">{t(r.tank_type === 'rooftop' ? 'tank_rooftop' : 'tank_ground')}</span>
             <span><Parts of={[r.size_band && t(r.size_band), t(!r.material || r.material === 'unknown' ? 'material_unknown' : r.material)]} /></span></li>}
+          {r.ground_size_band && <li className="team-tank"><span className="list-title">{t('tank_ground')}</span>
+            <span><Parts of={[t(r.ground_size_band), t('material_unknown')]} /></span></li>}
           {r.tanks.map((k) => (
             <li key={k.id} className="team-tank">
               <span className="list-row"><span className="list-title">{k.name}</span><bdi dir="ltr" className="muted">{k.tank_number}</bdi></span>

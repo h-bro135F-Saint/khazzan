@@ -11,7 +11,7 @@ import { words } from './words'
 const PAGES = [['/services', 'services'], ['/how-we-work', 'how'], ['/about', 'about'], ['/contact', 'contact']] as const
 const useWords = () => words[useText().lang]
 
-function Frame({ title, me, children }: { title?: string; me: Me | null; children: ReactNode }) {
+export function Frame({ title, me, children }: { title?: string; me: Me | null; children: ReactNode }) {
   const { t, lang, setLang } = useText()
   const w = useWords()
   const { pathname } = useLocation()
@@ -23,9 +23,12 @@ function Frame({ title, me, children }: { title?: string; me: Me | null; childre
       <a className="skip" href="#page">{w.nav.skip}</a>
       <header className={title ? 'site-bar' : 'site-bar on-sky'} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
         <Link to="/" className="site-brand">{t('brand')}</Link>
+        <Link to="/book" className="book-link">{w.nav.book}</Link>
         {me && <Link to="/my-tanks" className="tanks-link">{w.nav.my_tanks}</Link>}
         <button type="button" className="menu-button" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>{w.nav.menu}</button>
         <nav id="site-menu" className={open ? 'open' : undefined} aria-label={w.nav.main}>
+          <NavLink to="/book" className="menu-only">{w.ask}</NavLink>
+          <NavLink to="/report" className="menu-only">{w.report}</NavLink>
           {PAGES.map(([to, k]) => <NavLink key={to} to={to}>{w.nav[k]}</NavLink>)}
           {!me && <Link to="/sign-in">{w.nav.sign_in}</Link>}
           <button type="button" lang={lang === 'ar' ? 'en' : 'ar'} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>{t('other_lang')}</button>
@@ -39,7 +42,7 @@ function Frame({ title, me, children }: { title?: string; me: Me | null; childre
             {PAGES.map(([to, k]) => <Link key={to} to={to}>{w.nav[k]}</Link>)}
             <Link to="/privacy">{w.foot.privacy}</Link>
           </nav>
-          <nav aria-label={w.foot.reach}><Link to="/requests/new">{w.ask}</Link><Link to="/report">{w.report}</Link></nav>
+          <nav aria-label={w.foot.reach}><Link to="/book">{w.ask}</Link><Link to="/report">{w.report}</Link></nav>
         </div>
       </footer>
     </div>
@@ -48,14 +51,14 @@ function Frame({ title, me, children }: { title?: string; me: Me | null; childre
 
 function Actions() {
   const w = useWords()
-  return <div className="site-actions"><Link className="primary" to="/requests/new">{w.ask}</Link><Link className="secondary" to="/report">{w.report}</Link></div>
+  return <div className="site-actions"><Link className="primary" to="/book">{w.ask}</Link><Link className="secondary" to="/report">{w.report}</Link></div>
 }
 const Pairs = ({ list, className }: { list: string[][]; className: string }) =>
   <dl className={className}>{list.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 const Sequence = ({ list }: { list: string[][] }) =>
   <ol className="sequence">{list.map(([k, v]) => <li key={k}><h3>{k}</h3><p>{v}</p></li>)}</ol>
-function Head({ title, intro }: { title: string; intro: string }) {
-  return <div className="site-head"><div className="wrap"><h1>{title}</h1><p>{intro}</p></div></div>
+export function Head({ title, intro }: { title: string; intro?: string }) {
+  return <div className="site-head"><div className="wrap"><h1>{title}</h1>{intro && <p>{intro}</p>}</div></div>
 }
 
 function Visit({ title }: { title: string }) {
@@ -183,7 +186,7 @@ export function ContactPage({ me }: { me: Me | null }) {
     <Frame title={c.title} me={me}>
       <Head title={c.title} intro={c.intro} />
       <section className="wrap ways">
-        <div><Link className="primary" to="/requests/new">{w.ask}</Link><p>{c.ask_text}</p></div>
+        <div><Link className="primary" to="/book">{w.ask}</Link><p>{c.ask_text}</p></div>
         <div><Link className="secondary" to="/report">{w.report}</Link><p>{c.report_text}</p></div>
         <dl className="lines">
           {(['phone', 'whatsapp', 'email'] as const).map((k) => <div key={k}><dt>{c[k]}</dt><dd>{company[k] ? <a href={links[k]}><bdi dir="ltr">{company[k]}</bdi></a> : c.soon}</dd></div>)}

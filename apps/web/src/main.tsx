@@ -5,6 +5,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { ApiError, call, type Lang, type Me, resume, signOut, whenSignedOut } from './api'
 import { LangContext, savedLang, saveLang, useText } from './i18n'
 import { PropertyForm, PropertyList, PropertyPage } from './Properties'
+import { BookPage } from './Book'
 import { ReportPage } from './Report'
 import { RequestForm, RequestPage, RequestsPage } from './Requests'
 import { SignIn, Welcome } from './SignIn'
@@ -74,6 +75,7 @@ function App() {
         <Route path="/privacy" element={<PrivacyPage me={who} />} />
         {me === undefined ? <Route path="*" element={<Loading error={error} retry={start} />} /> : <>
           <Route path="/report" element={<ReportPage me={me} />} />
+          <Route path="/book" element={<BookPage me={me} />} />
           {/* Any other address asks for sign-in, then opens. /sign-in itself then leads to /my-tanks. */}
           <Route path="*" element={me === null ? <SignIn onDone={signedIn} />
             : !me.name || !me.consents.service ? <Welcome me={me} onDone={setMe} />

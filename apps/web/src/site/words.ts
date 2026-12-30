@@ -1,8 +1,8 @@
 import type { Lang } from '../api'
 
 const en = {
-  nav: { services: 'Services', how: 'How we work', about: 'About us', contact: 'Contact', menu: 'Menu', main: 'Main', sign_in: 'Sign in', my_tanks: 'My tanks', skip: 'Skip to the page' },
-  ask: 'Ask for a cleaning', report: 'Report a problem',
+  nav: { book: 'Book now', services: 'Services', how: 'How we work', about: 'About us', contact: 'Contact', menu: 'Menu', main: 'Main', sign_in: 'Sign in', my_tanks: 'My tanks', skip: 'Skip to the page' },
+  ask: 'Book a tank cleaning', report: 'Report a problem',
   hero: {
     title: 'We take care of the water tanks in your home',
     text: 'Khazzan arranges the whole cleaning: the company, the visit, the photos, and a record that stays with you.',
@@ -50,7 +50,7 @@ const en = {
   how: {
     title: 'How we work', intro: 'You talk to Khazzan, and Khazzan takes care of the rest.',
     before_title: 'Before the visit',
-    before: [['You send a request', 'Mark your home on the map, add your tank and choose a day that suits you.'], ['We call you', 'We confirm the details and agree the price. Nothing is booked before you say yes.'], ['We choose the company', 'We pick a cleaning company we have already checked, so you don’t have to compare.']],
+    before: [['You send a request', 'Tell us which tank, where you live and the day that suits you. You don’t need an account.'], ['We call you', 'We confirm the details and agree the price. Nothing is booked before you say yes.'], ['We choose the company', 'We pick a cleaning company we have already checked, so you don’t have to compare.']],
     visit_title: 'During the visit',
     after_title: 'After the visit',
     after: [['You check the work', 'Look at the photos and tell us if something is not right.'], ['We follow up', 'If there is a problem, you talk to us. We talk to the company.'], ['You know the next date', 'We suggest six months after the last cleaning. You can change it.']],
@@ -74,7 +74,7 @@ const en = {
   },
   contact: {
     title: 'Contact us', intro: 'The fastest way to reach us is to send a request. We read it and call you.',
-    ask_text: 'For a cleaning. You sign in with your mobile number first.', report_text: 'For a leak, dirty water, a smell or a broken cover. No account needed.',
+    ask_text: 'For one tank or both. Choose the day that suits you. No account needed.', report_text: 'For a leak, dirty water, a smell or a broken cover. No account needed.',
     phone: 'Phone', whatsapp: 'WhatsApp', email: 'Email', address: 'Address', soon: 'Coming soon',
     questions_title: 'Questions people ask',
     questions: [
@@ -96,8 +96,8 @@ const en = {
 export type Words = typeof en
 
 const ar: Words = {
-  nav: { services: 'خدماتنا', how: 'كيف نعمل', about: 'من نحن', contact: 'تواصل معنا', menu: 'القائمة', main: 'الرئيسية', sign_in: 'تسجيل الدخول', my_tanks: 'خزاناتي', skip: 'انتقل إلى محتوى الصفحة' },
-  ask: 'اطلب تنظيف خزان', report: 'أبلغ عن مشكلة',
+  nav: { book: 'احجز الآن', services: 'خدماتنا', how: 'كيف نعمل', about: 'من نحن', contact: 'تواصل معنا', menu: 'القائمة', main: 'الرئيسية', sign_in: 'تسجيل الدخول', my_tanks: 'خزاناتي', skip: 'انتقل إلى محتوى الصفحة' },
+  ask: 'احجز تنظيف خزان', report: 'أبلغ عن مشكلة',
   hero: {
     title: 'نعتني بخزانات المياه في بيتك',
     text: 'خزّان يرتّب التنظيف كاملًا: الشركة، والزيارة، والصور، وسجلًّا يبقى معك.',
@@ -145,7 +145,7 @@ const ar: Words = {
   how: {
     title: 'كيف نعمل', intro: 'أنت تتحدث مع خزّان، وخزّان يتولى الباقي.',
     before_title: 'قبل الزيارة',
-    before: [['ترسل طلبك', 'حدّد بيتك على الخريطة، وأضف خزانك، واختر يومًا يناسبك.'], ['نتصل بك', 'نؤكد التفاصيل ونتفق على السعر. لا نحجز شيئًا قبل موافقتك.'], ['نختار الشركة', 'نختار شركة تنظيف سبق أن تحققنا منها، فلا تحتاج إلى المقارنة.']],
+    before: [['ترسل طلبك', 'أخبرنا أي خزان، وأين تسكن، واليوم الذي يناسبك. لا تحتاج إلى حساب.'], ['نتصل بك', 'نؤكد التفاصيل ونتفق على السعر. لا نحجز شيئًا قبل موافقتك.'], ['نختار الشركة', 'نختار شركة تنظيف سبق أن تحققنا منها، فلا تحتاج إلى المقارنة.']],
     visit_title: 'أثناء الزيارة',
     after_title: 'بعد الزيارة',
     after: [['تراجع العمل', 'شاهد الصور وأخبرنا إن لم يعجبك شيء.'], ['نتابع معك', 'إذا ظهرت مشكلة فتحدث معنا، ونحن نتحدث مع الشركة.'], ['تعرف الموعد القادم', 'نقترح ستة أشهر بعد آخر تنظيف، ويمكنك تغيير الموعد.']],
@@ -169,7 +169,7 @@ const ar: Words = {
   },
   contact: {
     title: 'تواصل معنا', intro: 'أسرع طريقة للوصول إلينا هي إرسال طلب. نقرؤه ثم نتصل بك.',
-    ask_text: 'لطلب تنظيف. تسجّل الدخول برقم جوالك أولًا.', report_text: 'لتسرّب أو ماء متّسخ أو رائحة أو غطاء مكسور. لا تحتاج إلى حساب.',
+    ask_text: 'لخزان واحد أو للخزانين. اختر اليوم الذي يناسبك. لا تحتاج إلى حساب.', report_text: 'لتسرّب أو ماء متّسخ أو رائحة أو غطاء مكسور. لا تحتاج إلى حساب.',
     phone: 'الهاتف', whatsapp: 'واتساب', email: 'البريد الإلكتروني', address: 'العنوان', soon: 'قريبًا',
     questions_title: 'أسئلة متكررة',
     questions: [

@@ -14,8 +14,13 @@
 .site-bar.on-sky::before { background: var(--sky); }
 .site-brand { font-size: 1.75rem; line-height: 1.4; font-weight: 700; color: var(--ink); text-decoration: none; }
 .site-bar .site-brand { margin-inline-end: auto; }
-.tanks-link { order: 1; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 18px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 600; font-size: 1rem; text-decoration: none; }
-.tanks-link:hover { background: #134a5e; }
+.menu-only { display: none !important; }
+.book-link { order: 1; }
+.tanks-link { order: 2; background: #fff; color: var(--ink); }
+.tanks-link:hover { background: var(--pale); }
+.book-link:hover { background: #134a5e; }
+.book-link { background: var(--ink); color: #fff; }
+.book-link, .tanks-link { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 18px; border-radius: 10px; font-weight: 600; font-size: 1rem; text-decoration: none; }
 .site-bar nav { display: flex; align-items: center; gap: 4px; }
 .site-bar nav a, .site-bar button { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-weight: 500; font-size: 1rem; text-decoration: none; }
 .site-bar nav a:hover, .site-bar button:hover { background: rgb(255 255 255 / .55); }
@@ -25,7 +30,7 @@
 .site-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .site .site-actions > * { width: auto; min-height: 54px; padding-inline: 26px; }
 .site .primary { background: var(--ink); }
-.site .primary:hover { background: #134a5e; }
+.site .primary:hover:not(:disabled) { background: #134a5e; }
 
 /* The house stands on the soil line: 170 of the drawing's 640 units are under the ground. */
 .hero { --h: min(640px, 52vw); background: linear-gradient(to top, var(--soil) calc(var(--h) * .2656), var(--sky) 0); }
@@ -153,6 +158,8 @@
 @media (max-width: 860px) {
   .site-bar .menu-button { display: inline-flex; }
   .tanks-link { order: 0; }
+  .book-link { display: none; }
+  .menu-only { display: inline-flex !important; }
   .site-bar nav { display: none; position: absolute; inset-inline: 12px; top: calc(100% - 4px); flex-direction: column; align-items: stretch; padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 0 0 2px var(--ink); }
   .site-bar nav.open { display: flex; }
   .site-bar nav a, .site-bar nav button { min-height: 48px; }
@@ -173,3 +180,18 @@
   .hero .fill { animation: none; }
   .open-tank g, .open-tank path { transition: none; }
 }
+
+/* The two forms use the app's own fields, at the app's own text sizes. */
+.request-form .report { scroll-margin-top: 16px; }
+.request-form { display: flex; flex-direction: column; gap: 18px; padding-block: 32px 72px; font-size: 1rem; line-height: 1.6; }
+.site .request-form h2 { font-size: 1.125rem; line-height: 1.4; }
+.site .request-form h2 + p { margin-top: 0; }
+.request-form > .primary, .request-form > .notice { max-width: 560px; }
+.site .request-form .primary:disabled { background: var(--line); color: var(--quiet); }
+.tank-choice label { align-items: center; gap: 12px; padding: 18px 12px; }
+.tank-choice .tank-picture { width: min(130px, 70%); }
+.request-form .fields.two { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.site .request-form dt { font-size: .9375rem; }
+.request-form .lines dt { grid-row: 1 / span 2; }
+.request-form .lines dd { grid-column: 2; }
+.request-form .lines > div { row-gap: 0; }
