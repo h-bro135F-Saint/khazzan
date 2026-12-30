@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'api.dart';
 import 'app_state.dart';
 import 'properties.dart';
 import 'requests.dart';
@@ -18,13 +17,17 @@ class HomePage extends StatelessWidget {
       ),
     ];
     return Load(
-      load: () => both(api.properties(), api.requests(limit: 3)),
-      builder: (context, data, reload) {
-        final (properties, requests) = data;
+      load: api.properties,
+      builder: (context, properties, reload) {
+        Future<void> refresh() {
+          api.changes.value++; // Loads the requests below again too.
+          return reload();
+        }
+
         final add = Text(context.t('add_property'));
         void addProperty() => open<void>(context, const PropertyForm());
         if (properties.isEmpty) {
-          return PageShell(title: context.t('no_properties'), actions: account, onRefresh: reload, children: [
+          return PageShell(title: context.t('no_properties'), actions: account, onRefresh: refresh, children: [
             Text(context.t('no_properties_hint')),
             const Panel(children: [
               Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 24, children: [
@@ -34,16 +37,22 @@ class HomePage extends StatelessWidget {
             FilledButton(onPressed: addProperty, child: add),
           ]);
         }
-        return PageShell(title: context.t('home_title'), actions: account, onRefresh: reload, children: [
+        return PageShell(title: context.t('home_title'), actions: account, onRefresh: refresh, children: [
           const RequestActions(),
-          if (requests.isNotEmpty) ...[
-            Heading(context.t('requests')),
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final r in requests) RequestRow(r)]),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(onPressed: () => open<void>(context, const RequestsPage()), child: Text(context.t('all_requests'))),
-            ),
-          ],
+          // On its own, so a failure here leaves the rest of the page working.
+          Load(
+            page: false, load: () => api.requests(limit: 3),
+            builder: (context, requests, _) => requests.isEmpty
+                ? const SizedBox.shrink()
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Heading(context.t('requests')),
+                    for (final r in requests) RequestRow(r),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(onPressed: () => open<void>(context, const RequestsPage()), child: Text(context.t('all_requests'))),
+                    ),
+                  ]),
+          ),
           Heading(context.t('properties')),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final p in properties)

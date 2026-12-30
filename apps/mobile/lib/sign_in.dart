@@ -88,7 +88,7 @@ class _SignInPageState extends State<SignInPage> with Saving {
                   Text('${context.t(samples.isEmpty ? 'code_sent' : 'code_for')} ${ltr(sentTo!)}'),
                   Labelled(
                     label: context.t('code'),
-                    child: _digits(code, context.t('code'), autofill: AutofillHints.oneTimeCode, max: 6, onDone: _check),
+                    child: _digits(code, context.t('code'), focus: true, autofill: AutofillHints.oneTimeCode, max: 6, onDone: _check),
                   ),
                 ],
                 if (saveError != null) Problem(saveError),
@@ -119,12 +119,12 @@ class _SignInPageState extends State<SignInPage> with Saving {
   }
 
   Widget _digits(TextEditingController c, String label,
-          {String? hint, required String autofill, int max = 30, required VoidCallback onDone}) =>
+          {String? hint, required String autofill, int max = 30, bool focus = false, required VoidCallback onDone}) =>
       Semantics(
         label: label,
         child: TextField(
           key: ValueKey(label), controller: c, maxLength: max, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
-          autofillHints: [autofill], onSubmitted: (_) => onDone(),
+          autofocus: focus, autofillHints: [autofill], onSubmitted: (_) => onDone(),
           decoration: InputDecoration(counterText: '', hintText: hint, hintTextDirection: TextDirection.ltr),
         ),
       );
