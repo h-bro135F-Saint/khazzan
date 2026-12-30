@@ -53,7 +53,8 @@ with another app.
 
 1. Run `supabase/migrations/20261229150000_foundation.sql`,
    `20261229150200_test_sign_in.sql`, `20261230130000_service_requests.sql`,
-   `20261230150000_team_access.sql` and `supabase/sample_zones.sql` in the project.
+   `20261230150000_team_access.sql`, `20261230160000_report_details.sql` and
+   `supabase/sample_zones.sql` in the project.
    Skip `20261229150100_phone_sign_in.sql`: it links to the project's shared sign-in.
 2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
 3. Import the repository in Vercel and set `DATABASE_URL` (the transaction pooler address,
@@ -95,7 +96,15 @@ Then delete the Khazzan project in Vercel.
   guarantee and may be withdrawn from commercial services. A customer's browser asks that service for
   the map area on screen, so name it in the privacy notice too.
 
+- The privacy notice must also name the contact person's details, the address and the photos in a report.
+- Photos sit in the database, at most 3 per report and 60 per customer. Move them to file storage before
+  real use, and decide how long to keep them.
+
 ## Requests
+
+A problem is reported in four steps: the tank, the person to contact and the address, the problem, and
+up to 3 photos. The browser makes each photo smaller first, which also removes the location saved in it.
+The new fields are optional in the API, so older phone apps keep working.
 
 A request is not a booking: no price, company or arrival window is attached. Nobody is told when one
 arrives, so the team has to look.
@@ -121,4 +130,4 @@ update khazzan_private.team_accounts set active = false where name = 'sara';
 
 ## Not built yet
 
-Prices, bookings, photos with a report, payments, technician app, reports, the rest of the admin dashboard, reminder messages.
+Prices, bookings, payments, technician app, reports, the rest of the admin dashboard, reminder messages.

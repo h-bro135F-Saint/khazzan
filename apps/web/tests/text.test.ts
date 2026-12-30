@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { formatDate, tankCount, texts } from '../src/i18n'
 import { isPostalCode, parseLocation } from '../src/location'
+import { saudiMobile } from '../src/phone'
 
 test('no text is empty and Arabic is really Arabic', () => {
   for (const [k, v] of Object.entries(texts.ar)) {
@@ -27,4 +28,8 @@ test.each(['', 'Dammam', '95, 50', 'https://maps.app.goo.gl/abc', '26.43'])('ref
 test('knows a postal code from a location', () => {
   expect(['34714', '٣٤٧١٤', ' 34714-1234 '].map(isPostalCode)).toEqual([true, true, true])
   expect(['26.43, 50.10', '3471', 'Dammam', ''].map(isPostalCode)).toEqual([false, false, false, false])
+})
+test('knows a Saudi mobile number however it is written', () => {
+  expect(['+966500000001', '0500000001', '٠٥٠ ٠٠٠ ٠٠٠١', '00966500000001', '500000001'].map(saudiMobile)).toEqual(Array(5).fill('0500000001'))
+  expect(['', '12345', '0400000001', '05000000011'].map(saudiMobile)).toEqual([null, null, null, null])
 })

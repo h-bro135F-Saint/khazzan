@@ -1,11 +1,12 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { call, type Property, type Request, type Tank, type TankProblem, type TimeOfDay } from './api'
+import { call, type Me, type Property, type Request, type Tank, type TimeOfDay } from './api'
 import { formatDate, type Key, today, useText } from './i18n'
+import { ReportSteps, SentPhotos } from './Report'
+import { saudiMobile } from './phone'
 import { Choices, Field, Loading, Page, Problem, Remove, useAction, useLoad } from './ui'
 
 const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'evening']
-const PROBLEMS: TankProblem[] = ['leak', 'dirty', 'smell', 'cover', 'other']
 const isOpen = (r: Request) => r.status === 'new' || r.status === 'confirmed'
 export const requestTitle = (r: Pick<Request, 'kind' | 'problem'>): Key => (r.kind === 'cleaning' ? 'cleaning_request' : `problem_${r.problem!}`)
 
@@ -72,32 +73,44 @@ export function RequestPage() {
         <div><dt>{t('property')}</dt><dd>{r.property_name}</dd></div>
         <div><dt>{t('tanks')}</dt>{r.tanks.map((k) => <dd key={k.id}>{k.name}</dd>)}</div>
         {r.preferred_on && <div><dt>{t('preferred_time')}</dt><dd>{formatDate(lang, r.preferred_on)}</dd><dd>{t(r.time_of_day!)}</dd></div>}
+        {r.contact_phone && <div><dt>{t('contact')}</dt>{r.contact_name && <dd>{r.contact_name}</dd>}<dd><bdi dir="ltr">{saudiMobile(r.contact_phone) ?? r.contact_phone}</bdi></dd></div>}
+        {r.address && <div><dt>{t('address')}</dt><dd>{r.address}</dd></div>}
         {r.kind === 'cleaning' && <div><dt>{t('disinfection')}</dt><dd>{t(r.disinfection ? 'yes' : 'no')}</dd></div>}
       </dl>
       {r.note && <div><h2>{t('note')}</h2><p className="written">{r.note}</p></div>}
+      <SentPhotos request={r} />
       {isOpen(r) && <Remove label={t('cancel_request')} ask={t('cancel_request_ask')} confirm={t('cancel_request')}
         onRemove={async () => setData(await call<Request>('POST', `/requests/${r.id}/cancel`))} />}
     </Page>
   )
 }
 
-export function RequestForm() {
+export function RequestForm({ me }: { me: Me }) {
+  const { t } = useText()
   const [query] = useSearchParams()
-  const kind = query.get('kind') === 'problem' ? 'problem' : 'cleaning'
+  const problem = query.get('kind') === 'problem'
   const properties = useLoad<{ items: Property[] }>('/properties?limit=100')
   const tanks = useLoad<{ items: Tank[] }>('/tanks?limit=100')
   if (!properties.data || !tanks.data) {
     return <Loading error={properties.error ?? tanks.error} retry={() => { properties.reload(); tanks.reload() }} />
   }
-  return <RequestFields key={kind} kind={kind} properties={properties.data.items} tanks={tanks.data.items} first={query.get('tank')} />
+  const all = properties.data.items
+  const places = all.filter((p) => tanks.data!.items.some((k) => k.property_id === p.id))
+  if (!places.length) {
+    return (
+      <Page title={t(problem ? 'report_problem' : 'ask_cleaning')} back="/">
+        <p>{t('need_tank_first')}</p>
+        <Link className="primary" to={all.length ? `/properties/${all[0]!.id}/tanks/new` : '/properties/new'}>{t(all.length ? 'add_tank' : 'add_property')}</Link>
+      </Page>
+    )
+  }
+  const props = { places, tanks: tanks.data.items, first: query.get('tank') }
+  return problem ? <ReportSteps me={me} {...props} /> : <CleaningForm {...props} />
 }
 
-function RequestFields({ kind, properties, tanks, first }: {
-  kind: 'cleaning' | 'problem'; properties: Property[]; tanks: Tank[]; first: string | null
-}) {
+function CleaningForm({ places, tanks, first }: { places: Property[]; tanks: Tank[]; first: string | null }) {
   const { t } = useText()
   const go = useNavigate()
-  const places = properties.filter((p) => tanks.some((k) => k.property_id === p.id))
   const start = tanks.find((k) => k.id === first)
   const tanksAt = (p: string | null) => tanks.filter((k) => k.property_id === p)
   const only = (list: Tank[]) => (list.length === 1 ? list.map((k) => k.id) : [])
@@ -106,39 +119,25 @@ function RequestFields({ kind, properties, tanks, first }: {
   const [date, setDate] = useState('')
   const [time, setTime] = useState<TimeOfDay | null>(null)
   const [disinfection, setDisinfection] = useState(false)
-  const [problem, setProblem] = useState<TankProblem | null>(null)
   const [note, setNote] = useState('')
   const [needTank, setNeedTank] = useState(false)
   const { busy, error, run } = useAction()
-  const cleaning = kind === 'cleaning'
-  const heading = t(cleaning ? 'ask_cleaning' : 'report_problem')
-  const back = start ? `/tanks/${start.id}` : '/'
-
-  if (!places.length) {
-    return (
-      <Page title={heading} back="/">
-        <p>{t('need_tank_first')}</p>
-        <Link className="primary" to={properties.length ? `/properties/${properties[0]!.id}/tanks/new` : '/properties/new'}>{t(properties.length ? 'add_tank' : 'add_property')}</Link>
-      </Page>
-    )
-  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!chosen.length) return setNeedTank(true)
     void run(async () => {
       const r = await call<Request>('POST', '/requests', {
-        kind, property_id: place, tank_ids: chosen, note: note.trim() || null,
-        ...(cleaning ? { preferred_on: date, time_of_day: time, disinfection } : { problem }),
+        kind: 'cleaning', property_id: place, tank_ids: chosen, note: note.trim() || null, preferred_on: date, time_of_day: time, disinfection,
       })
       void go(`/requests/${r.id}`, { replace: true })
     })
   }
   return (
-    <Page title={heading} back={back}>
+    <Page title={t('ask_cleaning')} back={start ? `/tanks/${start.id}` : '/'}>
       <form onSubmit={submit}>
         {places.length > 1 && <Choices legend={t('which_property')} name="property" value={place}
           options={places.map((p) => ({ value: p.id, label: p.name, note: p.district }))} onChange={(p) => { setPlace(p); setChosen(only(tanksAt(p))) }} />}
-        {place && (cleaning ? (
+        {place && (
           <fieldset>
             <legend>{t('which_tanks')}</legend>
             {tanksAt(place).map((k) => (
@@ -148,23 +147,14 @@ function RequestFields({ kind, properties, tanks, first }: {
             ))}
             {needTank && <div className="problem" role="alert"><p>{t('choose_tank')}</p></div>}
           </fieldset>
-        ) : (
-          <Choices legend={t('which_tank')} name="tank" value={chosen[0] ?? null} onChange={(k) => setChosen([k])}
-            options={tanksAt(place).map((k) => ({ value: k.id, label: k.name, note: t(k.type) }))} />
-        ))}
-        {cleaning ? <>
-          <Field label={t('preferred_day')}>{(p) => <input {...p} type="date" required min={daysFromToday(1)} max={daysFromToday(90)} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
-          <Choices legend={t('preferred_time')} name="time" value={time} onChange={setTime} options={TIMES.map((v) => ({ value: v, label: t(v) }))} />
-          <label className="check"><input type="checkbox" checked={disinfection} onChange={(e) => setDisinfection(e.target.checked)} /><span>{t('with_disinfection')}</span></label>
-        </> : <>
-          <Choices legend={t('what_problem')} name="problem" value={problem} onChange={setProblem} options={PROBLEMS.map((v) => ({ value: v, label: t(`problem_${v}`) }))} />
-          <p className="notice">{t('stay_out')}</p>
-        </>}
-        <Field label={t(cleaning ? 'note' : 'describe')} hint={t(cleaning ? 'note_hint' : 'describe_hint')} optional={problem !== 'other'}>
-          {(p) => <textarea {...p} rows={3} maxLength={500} required={problem === 'other'} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+        )}
+        <Field label={t('preferred_day')}>{(p) => <input {...p} type="date" required min={daysFromToday(1)} max={daysFromToday(90)} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+        <Choices legend={t('preferred_time')} name="time" value={time} onChange={setTime} options={TIMES.map((v) => ({ value: v, label: t(v) }))} />
+        <label className="check"><input type="checkbox" checked={disinfection} onChange={(e) => setDisinfection(e.target.checked)} /><span>{t('with_disinfection')}</span></label>
+        <Field label={t('note')} hint={t('note_hint')} optional>{(p) => <textarea {...p} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
         <Problem error={error} />
-        <button className="primary" disabled={busy}>{t(cleaning ? 'send_request' : 'send_report')}</button>
-        <p className="hint">{t(cleaning ? 'request_not_booking' : 'report_next')}</p>
+        <button className="primary" disabled={busy}>{t('send_request')}</button>
+        <p className="hint">{t('request_not_booking')}</p>
       </form>
     </Page>
   )
