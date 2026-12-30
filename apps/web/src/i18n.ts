@@ -67,6 +67,16 @@ const en = {
   e_last_cleaned_verified: 'This date comes from a completed job, so it can’t be changed.', e_invalid_input: 'Check these details and try again.',
   e_not_found: 'This isn’t in your account.', e_account_inactive: 'This account is paused. Contact Khazzan support.',
   e_consent_required: 'Agree to how we use your details first.', e_signed_out: 'Sign in again to continue.',
+  team_brand: 'Khazzan team', team_sign_in: 'Team sign-in', team_choose_password: 'Choose your password', team_name: 'Team name', password: 'Password',
+  password_hint: 'At least 12 characters. Save it in your phone or browser.', password_again: 'Password again', passwords_differ: 'The two passwords are different.', save_password: 'Save and sign in',
+  team_requests: 'Customer requests', view_new: 'New', view_confirmed: 'Confirmed', view_closed: 'Closed',
+  none_new: 'No new requests.', none_confirmed: 'No confirmed requests.', none_closed: 'No closed requests.',
+  wants: 'Wants', sent: 'Sent', previous: 'Previous', next: 'Next', refresh: 'Check for new requests',
+  customer: 'Customer', call: 'Call', speaks: 'Language:', arabic: 'Arabic', english: 'English', open_map: 'Open in Google Maps', material_unknown: 'material not known',
+  mark_confirmed: 'Mark as confirmed', mark_confirmed_hint: 'Call the customer first. They will see “We’ve agreed the details with you.”', back_to_new: 'Move back to new',
+  mark_done: 'Mark as done', mark_done_ask: 'Is the work finished? You can’t change this later.', team_cancel_ask: 'Cancel this customer’s request? You can’t change this later.',
+  e_wrong_password: 'The name or password is wrong.', e_invite_expired: 'This link was already used or is too old. Ask for a new one.',
+  e_request_changed: 'This request has just changed. Look at it again.',
 }
 export type Key = keyof typeof en
 
@@ -136,6 +146,16 @@ const ar: Record<Key, string> = {
   e_last_cleaned_verified: 'هذا التاريخ من خدمة مكتملة، لذلك لا يمكن تغييره.', e_invalid_input: 'راجع هذه البيانات وحاول مرة أخرى.',
   e_not_found: 'هذا غير موجود في حسابك.', e_account_inactive: 'هذا الحساب موقوف. تواصل مع دعم خزّان.',
   e_consent_required: 'وافق أولًا على طريقة استخدام بياناتك.', e_signed_out: 'سجّل الدخول مرة أخرى للمتابعة.',
+  team_brand: 'فريق خزّان', team_sign_in: 'دخول الفريق', team_choose_password: 'اختر كلمة المرور', team_name: 'اسم المستخدم', password: 'كلمة المرور',
+  password_hint: '12 حرفًا على الأقل. احفظها في جوالك أو متصفحك.', password_again: 'كلمة المرور مرة أخرى', passwords_differ: 'كلمتا المرور غير متطابقتين.', save_password: 'احفظ وسجّل الدخول',
+  team_requests: 'طلبات العملاء', view_new: 'جديدة', view_confirmed: 'مؤكدة', view_closed: 'مغلقة',
+  none_new: 'لا توجد طلبات جديدة.', none_confirmed: 'لا توجد طلبات مؤكدة.', none_closed: 'لا توجد طلبات مغلقة.',
+  wants: 'الموعد المطلوب', sent: 'أُرسل', previous: 'السابق', next: 'التالي', refresh: 'تحقق من الطلبات الجديدة',
+  customer: 'العميل', call: 'اتصل', speaks: 'اللغة:', arabic: 'العربية', english: 'الإنجليزية', open_map: 'افتح في خرائط Google', material_unknown: 'المادة غير معروفة',
+  mark_confirmed: 'تأكيد الطلب', mark_confirmed_hint: 'اتصل بالعميل أولًا. ستظهر له عبارة «اتفقنا معك على التفاصيل».', back_to_new: 'إعادة إلى الجديدة',
+  mark_done: 'إنهاء الطلب', mark_done_ask: 'هل انتهى العمل؟ لا يمكن تغيير هذا لاحقًا.', team_cancel_ask: 'هل تريد إلغاء طلب هذا العميل؟ لا يمكن تغيير هذا لاحقًا.',
+  e_wrong_password: 'اسم المستخدم أو كلمة المرور غير صحيحة.', e_invite_expired: 'هذا الرابط مستخدم أو قديم. اطلب رابطًا جديدًا.',
+  e_request_changed: 'تغيّر هذا الطلب للتو. راجعه مرة أخرى.',
 }
 export const texts: Record<Lang, Record<Key, string>> = { ar, en }
 
@@ -150,9 +170,16 @@ export function tankCount(lang: Lang, n: number): string {
 export const formatDate = (lang: Lang, iso: string) =>
   new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB',
     { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z'))
+/** A moment, in Riyadh time. */
+export const formatTime = (lang: Lang, iso: string) =>
+  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB',
+    { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }).format(new Date(iso))
 export const formatNumber = (n: number) => n.toLocaleString('en-US')
 /** Today in Riyadh as YYYY-MM-DD. */
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date())
+
+export const savedLang = (): Lang => (localStorage.getItem('khazzan_lang') === 'en' ? 'en' : 'ar')
+export const saveLang = (l: Lang) => localStorage.setItem('khazzan_lang', l)
 
 export const LangContext = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'ar', setLang: () => {} })
 export function useText() {

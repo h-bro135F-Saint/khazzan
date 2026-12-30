@@ -9,7 +9,7 @@ the privacy notice are settled (see "Before real customers").
 | --- | --- |
 | `supabase/` | Database tables, access rules and local sample data |
 | `apps/api/` | FastAPI service, every path under `/api/v1` |
-| `apps/web/` | React + TypeScript web app for customers, made for phones |
+| `apps/web/` | React + TypeScript web app for customers, made for phones, and the team's page at `/team` |
 | `apps/mobile/` | Flutter phone app for customers (Android). See its own README |
 
 ## Run it on your computer
@@ -36,7 +36,8 @@ Tests: `uv run pytest` in `apps/api` (it **empties the local database**), and
 - For each request the API acts in the database *as the signed-in person*. PostgreSQL's
   row rules decide what they can see, so a mistake in the API cannot show one customer
   another's tanks.
-- Admin access needs the admin role **and** a second sign-in factor.
+- Admin access needs the admin role **and** a second sign-in factor. Team accounts are not admins:
+  they read requests and change their status, and nothing else.
 - Removing a property or tank archives it. Changes are recorded in `audit_log`.
 - The tables use standard PostgreSQL and Supabase sign-in functions, and Supabase can be
   self-hosted, so the system can move to a server in Saudi Arabia.
@@ -51,8 +52,8 @@ only. Everyone who opens it shares the same two accounts. It can share a Supabas
 with another app.
 
 1. Run `supabase/migrations/20261229150000_foundation.sql`,
-   `20261229150200_test_sign_in.sql`, `20261230130000_service_requests.sql` and
-   `supabase/sample_zones.sql` in the project.
+   `20261229150200_test_sign_in.sql`, `20261230130000_service_requests.sql`,
+   `20261230150000_team_access.sql` and `supabase/sample_zones.sql` in the project.
    Skip `20261229150100_phone_sign_in.sql`: it links to the project's shared sign-in.
 2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
 3. Import the repository in Vercel and set `DATABASE_URL` (the transaction pooler address,
@@ -89,6 +90,7 @@ Then delete the Khazzan project in Vercel.
 - An SMS sender approved for Saudi numbers.
 - Supabase limits sign-ins by network address, and the API makes them all look like one.
   Raise those limits, or forward the customer's address, before opening sign-up.
+- A second sign-in step for the team's page. A password alone is enough only while the data is sample data.
 - A paid map service. The property map uses OpenStreetMap's free public tiles, which come with no
   guarantee and may be withdrawn from commercial services. A customer's browser asks that service for
   the map area on screen, so name it in the privacy notice too.
@@ -96,9 +98,27 @@ Then delete the Khazzan project in Vercel.
 ## Requests
 
 A request is not a booking: no price, company or arrival window is attached. Nobody is told when one
-arrives, and there is no staff page yet. Until there is, staff read `khazzan.service_requests` in
-Supabase and change `status` there (`new`, `confirmed`, `done`, `cancelled`).
+arrives, so the team has to look.
+
+The team works at `/team`: new requests, confirmed ones and closed ones, with the customer's number,
+the location and the tanks. A new request can be confirmed (after a call) and moved back. Done and
+cancelled are final. `audit_log` records who changed what.
+
+### Give someone access to the team's page
+
+Team accounts have nothing to do with customer sign-in. In the SQL editor, run:
+
+```sql
+select khazzan_private.team_invite('sara');
+```
+
+Send that person `https://<address>/team/sign-in#invite=<the text it returns>`. The link works once,
+for 7 days, and lets them choose a password. Run it again for a forgotten password. To take access away:
+
+```sql
+update khazzan_private.team_accounts set active = false where name = 'sara';
+```
 
 ## Not built yet
 
-Prices, bookings, photos with a report, payments, technician app, reports, admin dashboard, reminder messages.
+Prices, bookings, photos with a report, payments, technician app, reports, the rest of the admin dashboard, reminder messages.

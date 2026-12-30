@@ -1,15 +1,18 @@
 import '@fontsource-variable/readex-pro'
-import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, StrictMode, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { ApiError, call, type Lang, type Me, resume, signOut, whenSignedOut } from './api'
-import { LangContext, useText } from './i18n'
+import { LangContext, savedLang, saveLang, useText } from './i18n'
 import { PropertyForm, PropertyList, PropertyPage } from './Properties'
 import { RequestForm, RequestPage, RequestsPage } from './Requests'
 import { SignIn, Welcome } from './SignIn'
 import './styles.css'
 import { TankForm, TankPage } from './Tanks'
 import { Loading, Page, Problem, useAction } from './ui'
+
+// Customers never download the team's page.
+const TeamApp = lazy(() => import('./Team'))
 
 function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const { t, lang, setLang } = useText()
@@ -28,12 +31,12 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 }
 
 function App() {
-  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('khazzan_lang') === 'en' ? 'en' : 'ar'))
+  const [lang, setLangState] = useState<Lang>(savedLang)
   // undefined: still finding out. null: signed out.
   const [me, setMe] = useState<Me | null>()
   const [error, setError] = useState<unknown>()
 
-  const showLang = useCallback((l: Lang) => { localStorage.setItem('khazzan_lang', l); setLangState(l) }, [])
+  const showLang = useCallback((l: Lang) => { saveLang(l); setLangState(l) }, [])
   const setLang = useCallback((l: Lang) => {
     showLang(l)
     if (me) call<Me>('PATCH', '/me', { language: l }).then(setMe, () => {})
@@ -86,4 +89,8 @@ function TopBar() {
   return <nav className="top"><Link to="/" className="brand">{t('brand')}</Link><Link to="/account">{t('account')}</Link></nav>
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode><BrowserRouter><Routes>
+    <Route path="/team/*" element={<Suspense><TeamApp /></Suspense>} />
+    <Route path="*" element={<App />} />
+  </Routes></BrowserRouter></StrictMode>)
