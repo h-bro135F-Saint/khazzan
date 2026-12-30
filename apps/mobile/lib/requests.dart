@@ -4,6 +4,7 @@ import 'api.dart';
 import 'app_state.dart';
 import 'models.dart';
 import 'properties.dart';
+import 'report.dart';
 import 'tanks.dart';
 import 'ui.dart';
 
@@ -74,8 +75,12 @@ class RequestPage extends StatelessWidget {
           (context.t('tanks'), r.tankNames.join('\n')),
           if (r.preferredOn != null) (context.t('preferred_time'), '${context.day(r.preferredOn!)}\n${context.t(r.timeOfDay!)}'),
           if (r.isCleaning) (context.t('disinfection'), context.t(r.disinfection ? 'yes' : 'no')),
+          if (r.contactPhone != null)
+            (context.t('contact'), [?r.contactName, ltr(saudiMobile(r.contactPhone!) ?? r.contactPhone!)].join('\n')),
+          if (r.address != null) (context.t('address'), r.address!),
         ]),
         if (r.note != null) ...[Heading(context.t('note')), Text(r.note!)],
+        if (r.photos.isNotEmpty) SentPhotos(r),
         if (r.isOpen)
           ConfirmButton(
             label: context.t('cancel_request'), ask: context.t('cancel_request_ask'), confirm: context.t('cancel_request'),
@@ -99,7 +104,7 @@ class RequestForm extends StatelessWidget {
       builder: (context, data, _) {
         final (properties, tanks) = data;
         final places = [for (final p in properties) if (tanks.any((k) => k.propertyId == p.id)) p];
-        if (places.isNotEmpty) return _RequestFields(cleaning, places, tanks, tankId);
+        if (places.isNotEmpty) return cleaning ? _CleaningForm(places, tanks, tankId) : ReportSteps(places, tanks, tankId);
         final none = properties.isEmpty;
         return PageShell(title: context.t(cleaning ? 'ask_cleaning' : 'report_problem'), children: [
           Text(context.t('need_tank_first')),
@@ -113,17 +118,16 @@ class RequestForm extends StatelessWidget {
   }
 }
 
-class _RequestFields extends StatefulWidget {
-  const _RequestFields(this.cleaning, this.places, this.tanks, this.first);
-  final bool cleaning;
+class _CleaningForm extends StatefulWidget {
+  const _CleaningForm(this.places, this.tanks, this.first);
   final List<Property> places;
   final List<Tank> tanks;
   final String? first;
   @override
-  State<_RequestFields> createState() => _RequestFieldsState();
+  State<_CleaningForm> createState() => _CleaningFormState();
 }
 
-class _RequestFieldsState extends State<_RequestFields> with Saving {
+class _CleaningFormState extends State<_CleaningForm> with Saving {
   final _form = GlobalKey<FormState>();
   final note = TextEditingController();
   String? place;
@@ -131,9 +135,7 @@ class _RequestFieldsState extends State<_RequestFields> with Saving {
   String? day;
   String? time;
   bool disinfection = false;
-  String? problem;
 
-  bool get cleaning => widget.cleaning;
   List<Tank> _tanksAt(String? id) => [for (final k in widget.tanks) if (k.propertyId == id) k];
 
   @override
@@ -165,8 +167,8 @@ class _RequestFieldsState extends State<_RequestFields> with Saving {
     run(() async {
       final text = note.text.trim();
       final r = await context.api.sendRequest({
-        'kind': cleaning ? 'cleaning' : 'problem', 'property_id': place, 'tank_ids': [...chosen], 'note': text.isEmpty ? null : text,
-        if (cleaning) ...{'preferred_on': day, 'time_of_day': time, 'disinfection': disinfection} else 'problem': problem,
+        'kind': 'cleaning', 'property_id': place, 'tank_ids': [...chosen], 'note': text.isEmpty ? null : text,
+        'preferred_on': day, 'time_of_day': time, 'disinfection': disinfection,
       });
       if (mounted) openInstead(context, RequestPage(r.id));
     });
@@ -178,7 +180,7 @@ class _RequestFieldsState extends State<_RequestFields> with Saving {
     DateTime later(int days) => DateTime(today.year, today.month, today.day + days);
     return Form(
       key: _form,
-      child: PageShell(title: context.t(cleaning ? 'ask_cleaning' : 'report_problem'), children: [
+      child: PageShell(title: context.t('ask_cleaning'), children: [
         if (widget.places.length > 1)
           Choices<String>(
             label: context.t('which_property'), chosen: {?place}, onTap: (v) => setState(() => _choosePlace(v)),
@@ -186,32 +188,24 @@ class _RequestFieldsState extends State<_RequestFields> with Saving {
           ),
         if (place != null)
           Choices<String>(
-            label: context.t(cleaning ? 'which_tanks' : 'which_tank'), chosen: chosen, many: cleaning, columns: cleaning ? 1 : 2,
+            label: context.t('which_tanks'), chosen: chosen, many: true, columns: 1,
             missing: context.t('choose_tank'),
-            onTap: (v) => setState(() => chosen = !cleaning ? {v} : chosen.contains(v) ? chosen.difference({v}) : {...chosen, v}),
+            onTap: (v) => setState(() => chosen = chosen.contains(v) ? chosen.difference({v}) : {...chosen, v}),
             options: [for (final k in _tanksAt(place)) (value: k.id, label: k.name, note: context.t(k.type))],
           ),
-        if (cleaning) ...[
-          DayField(label: context.t('preferred_day'), value: day, first: later(1), last: later(90), onChanged: (d) => setState(() => day = d)),
-          Choices<String>(
-            label: context.t('preferred_time'), chosen: {?time}, columns: 3, onTap: (v) => setState(() => time = v),
-            options: [for (final v in const ['morning', 'afternoon', 'evening']) (value: v, label: context.t(v), note: null)],
-          ),
-          CheckRow(label: context.t('with_disinfection'), value: disinfection, onChanged: (v) => setState(() => disinfection = v)),
-        ] else ...[
-          Choices<String>(
-            label: context.t('what_problem'), chosen: {?problem}, onTap: (v) => setState(() => problem = v),
-            options: [for (final v in const ['leak', 'dirty', 'smell', 'cover', 'other']) (value: v, label: context.t('problem_$v'), note: null)],
-          ),
-          Panel(children: [Text(context.t('stay_out'), style: strong)]),
-        ],
+        DayField(label: context.t('preferred_day'), value: day, first: later(1), last: later(90), onChanged: (d) => setState(() => day = d)),
+        Choices<String>(
+          label: context.t('preferred_time'), chosen: {?time}, columns: 3, onTap: (v) => setState(() => time = v),
+          options: [for (final v in const ['morning', 'afternoon', 'evening']) (value: v, label: context.t(v), note: null)],
+        ),
+        CheckRow(label: context.t('with_disinfection'), value: disinfection, onChanged: (v) => setState(() => disinfection = v)),
         TextInput(
-          label: context.t(cleaning ? 'note' : 'describe'), hint: context.t(cleaning ? 'note_hint' : 'describe_hint'),
-          controller: note, optional: problem != 'other', max: 500, lines: 3,
+          label: context.t('note'), hint: context.t('note_hint'),
+          controller: note, optional: true, max: 500, lines: 3,
         ),
         if (saveError != null) Problem(saveError),
-        FilledButton(onPressed: busy ? null : _send, child: Text(context.t(cleaning ? 'send_request' : 'send_report'))),
-        Text(context.t(cleaning ? 'request_not_booking' : 'report_next'), style: small),
+        FilledButton(onPressed: busy ? null : _send, child: Text(context.t('send_request'))),
+        Text(context.t('request_not_booking'), style: small),
       ]),
     );
   }

@@ -36,7 +36,7 @@ class Api {
   String? _access; // Held in memory only.
   Future<bool>? _refreshing;
 
-  Future<http.Response> _send(String method, String path, [Object? body]) async {
+  Future<http.Response> _send(String method, String path, [Object? body, Duration wait = const Duration(seconds: 25)]) async {
     final request = http.Request(method, Uri.parse('$base/api/v1$path'))
       ..headers['X-Khazzan-Client'] = 'mobile'
       ..headers['Accept'] = 'application/json';
@@ -46,7 +46,7 @@ class Api {
       request.body = jsonEncode(body);
     }
     try {
-      return await http.Response.fromStream(await _http.send(request)).timeout(const Duration(seconds: 25));
+      return await _http.send(request).then(http.Response.fromStream).timeout(wait);
     } on http.ClientException {
       throw const ApiError('offline');
     } on TimeoutException {
@@ -93,22 +93,26 @@ class Api {
     return true;
   }
 
-  Future<dynamic> call(String method, String path, [Object? body]) async {
+  Future<dynamic> call(String method, String path, [Object? body, Duration wait = const Duration(seconds: 25)]) async {
+    final data = _read(await _signedIn(method, path, body, wait));
+    if (method != 'GET') changes.value++;
+    return data;
+  }
+
+  Future<http.Response> _signedIn(String method, String path, [Object? body, Duration wait = const Duration(seconds: 25)]) async {
     final used = _access;
-    var r = await _send(method, path, body);
+    var r = await _send(method, path, body, wait);
     if (r.statusCode == 401) {
       // Another call may have refreshed the token while this one was on its way.
       final fresh = _access != null && _access != used;
-      if (fresh || await resume()) r = await _send(method, path, body);
+      if (fresh || await resume()) r = await _send(method, path, body, wait);
       if (r.statusCode == 401) {
         _access = null;
         await store.write(null);
         onSignedOut();
       }
     }
-    final data = _read(r);
-    if (method != 'GET') changes.value++;
-    return data;
+    return r;
   }
 
   Future<List<T>> _items<T>(String path, T Function(Map<String, dynamic>) make) async =>
@@ -175,8 +179,17 @@ class Api {
   // Cleaning requests and problem reports
   Future<List<ServiceRequest>> requests({int limit = 100}) => _items('/requests?limit=$limit', ServiceRequest.new);
   Future<ServiceRequest> request(String id) => _one('GET', '/requests/$id', ServiceRequest.new);
-  Future<ServiceRequest> sendRequest(Map<String, Object?> body) =>
-      _one('POST', '/requests', ServiceRequest.new, body);
+
+  /// Photos can take a while on a slow connection, so this waits longer.
+  Future<ServiceRequest> sendRequest(Map<String, Object?> body) async =>
+      ServiceRequest(await call('POST', '/requests', body, const Duration(seconds: 90)) as Map<String, dynamic>);
+
+  /// A photo already sent. Only the customer who sent it can read it.
+  Future<Uint8List> photo(String request, String id) async {
+    final r = await _signedIn('GET', '/requests/$request/photos/$id');
+    if (r.statusCode != 200) _read(r);
+    return r.bodyBytes;
+  }
   Future<ServiceRequest> cancelRequest(String id) => _one('POST', '/requests/$id/cancel', ServiceRequest.new);
 }
 

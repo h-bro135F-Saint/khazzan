@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:khazzan/api.dart';
 import 'package:khazzan/app_state.dart';
+import 'package:khazzan/photos.dart';
 import 'package:khazzan/tanks.dart';
+import 'package:khazzan/ui.dart';
 import 'package:khazzan/words.dart';
 
 import 'fake_server.dart';
@@ -68,6 +72,26 @@ void main() {
     expect(used.length, greaterThan(90));
     final values = {'rooftop', 'ground', 'customer', 'unknown'};
     expect(used.difference(english.keys.toSet()).difference(values), isEmpty);
+  });
+
+  test('a photo is made small, upright and free of its hidden details', () async {
+    final photo = img.Image(width: 3000, height: 1000)..exif.imageIfd.orientation = 6;
+    photo.exif.gpsIfd.setGpsLocation(latitude: 26.4, longitude: 50.1);
+    final before = img.encodeJpg(photo);
+    expect(img.decodeJpgExif(before)!.gpsIfd.isEmpty, false);
+    final after = await shrink(before);
+    final read = img.decodeJpg(after)!;
+    expect((read.width, read.height), (427, 1280));
+    expect(img.decodeJpgExif(after)?.gpsIfd.isEmpty ?? true, true);
+    expect(latin1.decode(after).contains('Exif'), false);
+    await expectLater(shrink(utf8.encode('not a photo')), throwsFormatException);
+  });
+
+  test('mobile numbers', () {
+    for (final n in ['0500000001', '500000001', '+966 50 000 0001', '00966500000001', '٠٥٠٠٠٠٠٠٠١', ltr('+966500000001')]) {
+      expect(saudiMobile(n), '0500000001');
+    }
+    expect([saudiMobile(''), saudiMobile('0112345678'), saudiMobile('05000')], [null, null, null]);
   });
 
   test('dates, numbers and counts', () {

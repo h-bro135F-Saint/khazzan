@@ -72,6 +72,7 @@ class FakeServer {
         final made = {
           'id': 'q1', 'request_number': 'KR-1001', 'status': 'new', 'property_name': 'Home', 'preferred_on': null, 'time_of_day': null,
           'disinfection': false, 'problem': null, ...body!,
+          'photos': [for (var i = 0; i < ((body['photos'] as List?)?.length ?? 0); i++) 'f$i'],
           'tanks': [for (final k in tanks) if ((body['tank_ids'] as List).contains(k['id'])) k],
         };
         requests = [made];
@@ -79,6 +80,8 @@ class FakeServer {
       case ('POST', '/requests/q1/cancel'):
         requests = [{...requests.single, 'status': 'cancelled'}];
         return ok(requests.single);
+      case ('GET', '/requests/q1/photos/f0'):
+        return http.Response.bytes(base64Decode(((sent.last.$2! as Map)['photos'] as List).first as String), 200);
       case ('GET', '/requests/q1'):
         return ok(requests.single);
     }

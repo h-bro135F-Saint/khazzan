@@ -244,8 +244,11 @@ class Labelled extends StatelessWidget {
 class TextInput extends StatelessWidget {
   const TextInput({
     super.key, required this.label, required this.controller, this.hint, this.optional = false, this.max = 200,
-    this.lines = 1, this.keyboard, this.check, this.onChanged, this.autofill,
+    this.lines = 1, this.keyboard, this.check, this.onChanged, this.autofill, this.leftToRight = false,
   });
+
+  /// For numbers, which read left to right in Arabic too.
+  final bool leftToRight;
   final String label;
   final TextEditingController controller;
   final String? hint;
@@ -265,6 +268,7 @@ class TextInput extends StatelessWidget {
           child: TextFormField(
             controller: controller, maxLength: max, minLines: lines, maxLines: lines == 1 ? 1 : 6,
             keyboardType: keyboard, onChanged: onChanged, autofillHints: autofill,
+            textDirection: leftToRight ? TextDirection.ltr : null,
             decoration: const InputDecoration(counterText: ''),
             validator: (v) {
               final text = (v ?? '').trim();
@@ -451,17 +455,18 @@ class _ConfirmButtonState extends State<ConfirmButton> with Saving {
   }
 }
 
-/// Label and value pairs in two columns.
+/// Label and value pairs, in two columns unless told otherwise.
 class Facts extends StatelessWidget {
-  const Facts(this.items, {super.key});
+  const Facts(this.items, {super.key, this.columns = 2});
   final List<(String, String)> items;
+  final int columns;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) => Wrap(spacing: 14, runSpacing: 14, children: [
           for (final (label, value) in items)
             SizedBox(
-              width: (box.maxWidth - 14) / 2,
+              width: (box.maxWidth - 14 * (columns - 1)) / columns,
               child: MergeSemantics(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(label, style: const TextStyle(color: quiet, fontSize: 13)),

@@ -60,6 +60,10 @@ extension type ServiceRequest(Map<String, dynamic> _j) {
   String? get timeOfDay => _j['time_of_day'] as String?;
   bool get disinfection => _j['disinfection'] as bool;
   String? get note => _j['note'] as String?;
+  String? get contactName => _j['contact_name'] as String?;
+  String? get contactPhone => _j['contact_phone'] as String?;
+  String? get address => _j['address'] as String?;
+  List<String> get photos => [...?(_j['photos'] as List?)?.cast<String>()];
   List<String> get tankNames => [for (final t in _j['tanks'] as List) t['name'] as String];
 
   /// The key of its title in words.dart.
