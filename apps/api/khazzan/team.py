@@ -127,8 +127,9 @@ Status = Literal["new", "confirmed", "done", "cancelled"]
 _LIST = """
   select r.id, r.request_number, r.kind, r.status, r.problem, r.preferred_on, r.time_of_day, r.created_at,
     coalesce(r.contact_name, u.name) as customer_name, coalesce(p.district, r.district) as district,
-    -- An open report is about one tank that isn't saved.
-    greatest(1, (select count(*) from khazzan.service_request_tanks k where k.request_id = r.id)) as tank_count
+    -- A request from the website is about one or two tanks that aren't saved.
+    greatest(case when r.ground_size_band is null then 1 else 2 end,
+      (select count(*) from khazzan.service_request_tanks k where k.request_id = r.id)) as tank_count
   from khazzan.service_requests r
   left join khazzan.users u on u.id = r.user_id
   left join khazzan.properties p on p.id = r.property_id"""
@@ -157,7 +158,7 @@ def get_request(id: UUID, me: Member) -> dict:
     row = me.conn.execute(
         """select r.id, r.request_number, r.kind, r.status, r.problem, r.preferred_on, r.time_of_day,
              r.disinfection, r.note, r.contact_name, r.contact_phone, r.contact_email, r.city, r.district, r.address,
-             r.requester, r.tank_type, r.size_band, r.material, r.created_at, r.updated_at,
+             r.requester, r.tank_type, r.size_band, r.ground_size_band, r.material, r.created_at, r.updated_at,
              array(select f.id from khazzan.request_photos f where f.request_id = r.id order by f.position) as photos,
              case when u.id is not null then jsonb_build_object('name', u.name, 'phone', u.phone, 'language', u.language) end as customer,
              case when p.id is not null then jsonb_build_object('name', p.name, 'type', p.type, 'district', p.district, 'latitude', p.latitude,

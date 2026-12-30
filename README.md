@@ -54,7 +54,8 @@ with another app.
 1. Run `supabase/migrations/20261229150000_foundation.sql`,
    `20261229150200_test_sign_in.sql`, `20261230130000_service_requests.sql`,
    `20261230150000_team_access.sql`, `20261230160000_report_details.sql`,
-   `20261230180000_open_reports.sql` and
+   `20261230180000_open_reports.sql`,
+   `20261230200000_open_cleanings.sql` and
    `supabase/sample_zones.sql` in the project.
    Skip `20261229150100_phone_sign_in.sql`: it links to the project's shared sign-in.
 2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
@@ -120,6 +121,10 @@ personal details, the problem, and up to 3 photos. The browser makes each photo 
 removes the location saved in it. `POST /reports` accepts 10 reports an hour from one network address, and
 300 a day in all from people who are not signed in. Signed-in customers find the report in their own list.
 Problem reports through `POST /requests` still work, for older versions of the phone app.
+
+Anyone can also ask for a cleaning at `/book`: one or both tanks, a day and part of the day, then personal
+details. `POST /cleanings` shares the limits above with reports. Customers with saved tanks can still use
+`/requests/new`.
 
 A request is not a booking: no price, company or arrival window is attached. Nobody is told when one
 arrives, so the team has to look.

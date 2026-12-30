@@ -1,16 +1,18 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { call, type Property, type Request, type Tank, type TimeOfDay } from './api'
+import { call, type Property, type Request, type Tank, type TankType, type TimeOfDay } from './api'
 import { formatDate, type Key, today, useText } from './i18n'
 import { SentPhotos } from './Report'
 import { saudiMobile } from './phone'
 import { Choices, Field, Loading, Page, Problem, Remove, useAction, useLoad } from './ui'
 
-const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'evening']
+export const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'evening']
 const isOpen = (r: Request) => r.status === 'new' || r.status === 'confirmed'
+/** The tanks of a request sent without saved ones. */
+const tankTypes = (r: Request): TankType[] => [...(r.tank_type ? [r.tank_type] : []), ...(r.ground_size_band ? ['ground' as const] : [])]
 export const requestTitle = (r: Pick<Request, 'kind' | 'problem'>): Key => (r.kind === 'cleaning' ? 'cleaning_request' : `problem_${r.problem!}`)
 
-function daysFromToday(n: number) {
+export function daysFromToday(n: number) {
   const d = new Date(today() + 'T00:00:00Z')
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
@@ -37,7 +39,7 @@ export function RequestList({ items }: { items: Request[] }) {
         <li key={r.id}>
           <Link to={`/requests/${r.id}`} className="list-link">
             <span className="list-row"><span className="list-title">{t(requestTitle(r))}</span><span className={'status ' + r.status}>{t(`status_${r.status}`)}</span></span>
-            <span>{r.tanks.length ? names.format(r.tanks.map((k) => k.name)) : r.tank_type && t(r.tank_type === 'rooftop' ? 'tank_rooftop' : 'tank_ground')}</span>
+            <span>{r.tanks.length ? names.format(r.tanks.map((k) => k.name)) : names.format(tankTypes(r).map((k) => t(k === 'rooftop' ? 'tank_rooftop' : 'tank_ground')))}</span>
             {r.preferred_on && <span className="muted">{formatDate(lang, r.preferred_on)}</span>}
           </Link>
         </li>
@@ -72,7 +74,7 @@ export function RequestPage() {
         <div><dt>{t('request_number')}</dt><dd><bdi dir="ltr">{r.request_number}</bdi></dd></div>
         <div><dt>{t(r.property_id ? 'property' : 'district')}</dt><dd>{r.property_name}</dd></div>
         <div><dt>{t('tanks')}</dt>{r.tanks.map((k) => <dd key={k.id}>{k.name}</dd>)}
-          {!r.tanks.length && r.tank_type && <dd>{t(r.tank_type === 'rooftop' ? 'tank_rooftop' : 'tank_ground')}</dd>}</div>
+          {!r.tanks.length && tankTypes(r).map((k) => <dd key={k}>{t(k === 'rooftop' ? 'tank_rooftop' : 'tank_ground')}</dd>)}</div>
         {r.preferred_on && <div><dt>{t('preferred_time')}</dt><dd>{formatDate(lang, r.preferred_on)}</dd><dd>{t(r.time_of_day!)}</dd></div>}
         {r.contact_phone && <div><dt>{t('contact')}</dt>{r.contact_name && <dd>{r.contact_name}</dd>}<dd><bdi dir="ltr">{saudiMobile(r.contact_phone) ?? r.contact_phone}</bdi></dd></div>}
         {r.address && <div><dt>{t('address')}</dt><dd>{r.address}</dd></div>}
@@ -101,6 +103,7 @@ export function RequestForm() {
       <Page title={t('ask_cleaning')} back="/my-tanks">
         <p>{t('need_tank_first')}</p>
         <Link className="primary" to={all.length ? `/properties/${all[0]!.id}/tanks/new` : '/properties/new'}>{t(all.length ? 'add_tank' : 'add_property')}</Link>
+        <Link className="secondary" to="/book">{t('book_open')}</Link>
       </Page>
     )
   }
