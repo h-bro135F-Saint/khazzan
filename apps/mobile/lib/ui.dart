@@ -307,6 +307,7 @@ class PickList extends StatelessWidget {
         label: label,
         child: DropdownButtonFormField<String?>(
           initialValue: value, isExpanded: true, isDense: false, itemHeight: null, borderRadius: BorderRadius.circular(12), hint: none, onChanged: onChanged,
+          style: Theme.of(context).textTheme.bodyLarge,
           decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14)), // The items bring their own height.
           items: [
             if (optional) DropdownMenuItem(value: null, child: none),

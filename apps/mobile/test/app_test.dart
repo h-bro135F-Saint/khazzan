@@ -49,6 +49,8 @@ void main() {
       await t.drag(find.byType(Scrollable).last, const Offset(0, -400)); // A long list scrolls.
       await t.pumpAndSettle();
     }
+    await t.ensureVisible(find.text(option).last);
+    await t.pumpAndSettle();
     await t.tap(find.text(option).last);
     await t.pumpAndSettle();
   }
