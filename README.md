@@ -1,7 +1,8 @@
 # Khazzan
 
 Water tank care for homes in the Eastern Province. This is the foundation: sign-in,
-properties and tanks, in Arabic and English. **Use sample data only** until hosting and
+properties, tanks, cleaning requests and problem reports, in Arabic and English. On a phone it can
+be added to the home screen. **Use sample data only** until hosting and
 the privacy notice are settled (see "Before real customers").
 
 | Folder | What it is |
@@ -50,7 +51,8 @@ only. Everyone who opens it shares the same two accounts. It can share a Supabas
 with another app.
 
 1. Run `supabase/migrations/20261229150000_foundation.sql`,
-   `20261229150200_test_sign_in.sql` and `supabase/sample_zones.sql` in the project.
+   `20261229150200_test_sign_in.sql`, `20261230130000_service_requests.sql` and
+   `supabase/sample_zones.sql` in the project.
    Skip `20261229150100_phone_sign_in.sql`: it links to the project's shared sign-in.
 2. Set a password: `alter role khazzan_api login password '…'` in the SQL editor.
 3. Import the repository in Vercel and set `DATABASE_URL` (the transaction pooler address,
@@ -91,6 +93,12 @@ Then delete the Khazzan project in Vercel.
   guarantee and may be withdrawn from commercial services. A customer's browser asks that service for
   the map area on screen, so name it in the privacy notice too.
 
+## Requests
+
+A request is not a booking: no price, company or arrival window is attached. Nobody is told when one
+arrives, and there is no staff page yet. Until there is, staff read `khazzan.service_requests` in
+Supabase and change `status` there (`new`, `confirmed`, `done`, `cancelled`).
+
 ## Not built yet
 
-Prices, bookings, payments, technician app, reports, admin dashboard, reminder messages.
+Prices, bookings, photos with a report, payments, technician app, reports, admin dashboard, reminder messages.

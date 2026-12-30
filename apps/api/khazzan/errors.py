@@ -25,6 +25,9 @@ _DB_CODES = {
     "KZ001": (422, "outside_service_area"),
     "KZ002": (422, "last_cleaned_in_future"),
     "KZ003": (409, "last_cleaned_verified"),
+    "KZ004": (422, "date_not_available"),
+    "KZ005": (409, "already_requested"),
+    "KZ006": (409, "open_request"),
     "42501": (403, "not_allowed"),
     "23505": (409, "already_exists"),
 }

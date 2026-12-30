@@ -102,7 +102,7 @@ export function Choices<T extends string>({ legend, name, value, options, onChan
 }
 
 /** Two-step removal, on the page rather than in a browser pop-up. */
-export function Remove({ label, ask, onRemove }: { label: string; ask: string; onRemove: () => Promise<unknown> }) {
+export function Remove({ label, ask, confirm, onRemove }: { label: string; ask: string; confirm?: string; onRemove: () => Promise<unknown> }) {
   const { t } = useText()
   const [open, setOpen] = useState(false)
   const { busy, error, run } = useAction()
@@ -113,7 +113,7 @@ export function Remove({ label, ask, onRemove }: { label: string; ask: string; o
       <Problem error={error} />
       <div className="row">
         <button type="button" className="secondary" autoFocus onClick={() => setOpen(false)}>{t('keep')}</button>
-        <button type="button" className="primary danger-fill" disabled={busy} onClick={() => run(onRemove)}>{t('remove')}</button>
+        <button type="button" className="primary danger-fill" disabled={busy} onClick={() => run(onRemove)}>{confirm ?? t('remove')}</button>
       </div>
     </div>
   )

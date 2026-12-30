@@ -1,9 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { call, type Property, type PropertyType, type Tank, type Zone } from './api'
+import { call, type Property, type PropertyType, type Request, type Tank, type Zone } from './api'
+import { Install } from './Install'
 import { formatDate, tankCount, today, useText } from './i18n'
 import { isPostalCode, type Point, parseLocation } from './location'
 import { MapPicker } from './MapPicker'
+import { Actions, RequestList } from './Requests'
 import { Choices, Field, Loading, Page, Problem, Remove, TankPicture, useAction, useLoad } from './ui'
 
 export const zoneName = (z: Zone, lang: string) => (lang === 'ar' ? z.name_ar : z.name_en)
@@ -11,6 +13,7 @@ export const zoneName = (z: Zone, lang: string) => (lang === 'ar' ? z.name_ar : 
 export function PropertyList() {
   const { t, lang } = useText()
   const { data, error, reload } = useLoad<{ items: Property[] }>('/properties?limit=100')
+  const requests = useLoad<{ items: Request[] }>('/requests?limit=3')
   if (!data) return <Loading error={error} retry={reload} />
   if (!data.items.length) {
     return (
@@ -18,11 +21,20 @@ export function PropertyList() {
         <p>{t('no_properties_hint')}</p>
         <div className="empty"><TankPicture type="rooftop" /><TankPicture type="ground" /></div>
         <Link className="primary" to="/properties/new">{t('add_property')}</Link>
+        <Install />
       </Page>
     )
   }
   return (
-    <Page title={t('properties')}>
+    <Page title={t('home_title')}>
+      <Actions />
+      <Problem error={requests.error} retry={requests.reload} />
+      {!!requests.data?.items.length && <section className="group">
+        <h2>{t('requests')}</h2>
+        <RequestList items={requests.data.items} />
+        <Link to="/requests" className="text-link">{t('all_requests')}</Link>
+      </section>}
+      <h2>{t('properties')}</h2>
       <ul className="list">
         {data.items.map((p) => (
           <li key={p.id}>
@@ -35,6 +47,7 @@ export function PropertyList() {
         ))}
       </ul>
       <Link className="secondary" to="/properties/new">{t('add_property')}</Link>
+      <Install />
     </Page>
   )
 }

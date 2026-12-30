@@ -29,7 +29,7 @@ def root():
 def clean(root):
     root.execute(
         "truncate khazzan.users, khazzan.consents, khazzan.properties, khazzan.tanks, khazzan.waiting_list, "
-        "khazzan.data_requests, khazzan.audit_log, khazzan_private.otp_attempts cascade"
+        "khazzan.service_requests, khazzan.data_requests, khazzan.audit_log, khazzan_private.otp_attempts cascade"
     )
     root.execute("delete from auth.users")
 
